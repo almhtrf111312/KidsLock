@@ -15,52 +15,59 @@ import androidx.appcompat.app.AppCompatActivity
 import java.util.concurrent.Executors
 
 /**
- * The home screen while locked: only the apps the parent allowed.
- * While unlocked it just hands over to the phone's normal home screen.
+ * The kids home screen while locked: a title and the apps the parent allowed, never an empty page.
+ * If it is ever opened while unlocked it hands over to the phone's own launcher and closes.
  */
 class LauncherActivity : AppCompatActivity() {
 
+    private lateinit var title: TextView
     private lateinit var grid: GridView
     private lateinit var warn: TextView
-    private lateinit var empty: TextView
+    private lateinit var info: TextView
     private lateinit var parentBtn: View
+    private lateinit var offBox: LinearLayout
     private var apps: List<AppEntry> = emptyList()
     private val io = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = vbox().apply { setPadding(dp(12), dp(24), dp(12), dp(12)) }
+        title = text("🔒 KidsLock", 22f, true).apply { gravity = Gravity.CENTER }
         warn = text("", 14f).apply {
             setTextColor(0xFFC62828.toInt())
             visibility = View.GONE
         }
-        empty = text("ما في تطبيقات مسموحة بعد", 18f).apply {
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-        }
+        info = text("", 16f).apply { gravity = Gravity.CENTER }
+        // Safe way out for the parent if the phone switched the volume-key service off.
+        parentBtn = button("ولي الأمر: فك القفل") { openUnlock() }.apply { visibility = View.GONE }
         grid = GridView(this).apply {
             numColumns = 4
             verticalSpacing = dp(16)
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             setOnItemClickListener { _, _, pos, _ -> launch(apps[pos].pkg) }
         }
-        // Safe way out for the parent if the phone switched the volume-key service off.
-        parentBtn = button("ولي الأمر: فك القفل") {
-            startActivity(Intent(this, UnlockActivity::class.java)
-                .putExtra(UnlockActivity.EXTRA_MODE, UnlockActivity.MODE_EXIT))
-        }.apply { visibility = View.GONE }
+        // Shown only if this screen is somehow open while the lock is off.
+        offBox = vbox().apply {
+            visibility = View.GONE
+            addView(text("القفل مطفي", 18f, true))
+            addView(button("الشاشة الرئيسية للهاتف") { goNormalHome() })
+            addView(button("شاشة ولي الأمر") {
+                startActivity(Intent(this@LauncherActivity, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                finish()
+            })
+        }
+        root.addView(title)
         root.addView(warn)
         root.addView(parentBtn)
-        root.addView(empty)
+        root.addView(info)
+        root.addView(offBox)
         root.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (!Prefs.isLocked(this@LauncherActivity)) {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                }
+                if (!Prefs.isLocked(this@LauncherActivity)) finish()
                 // locked: back does nothing
             }
         })
@@ -69,15 +76,15 @@ class LauncherActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!Prefs.isLocked(this)) {
-            if (Kiosk.openNormalHome(this)) {
-                overridePendingTransition(0, 0)
-                return
-            }
-            // No other home screen found: show every app.
-            parentBtn.visibility = View.GONE
-            loadApps(null)
+            showOff()
+            // Make sure KidsLock is not left as the home screen, then step aside.
+            Kiosk.setHomeEnabled(this, false)
+            goNormalHome()
             return
         }
+        offBox.visibility = View.GONE
+        grid.visibility = View.VISIBLE
+        title.text = "🔒 KidsLock"
         Kiosk.startWatcher(this)
         if (!Kiosk.accessibilityEnabled(this) || !LockAccessibilityService.connected) {
             warn.text = "تنبيه لولي الأمر: خدمة KidsLock بإمكانية الوصول مطفية، القفل ضعيف."
@@ -87,7 +94,24 @@ class LauncherActivity : AppCompatActivity() {
             warn.visibility = View.GONE
             parentBtn.visibility = View.GONE
         }
-        loadApps(Prefs.allowed(this))
+        val allowed = Prefs.allowed(this)
+        if (apps.isEmpty()) info.text = "عم حمّل التطبيقات…"
+        info.visibility = View.VISIBLE
+        io.execute {
+            val list = try { AppIcons.load(this, allowed) } catch (_: Exception) { emptyList() }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                apps = list
+                grid.adapter = Adapter(list)
+                if (list.isEmpty()) {
+                    info.text = "ما في تطبيقات مسموحة. ولي الأمر: اكبس الصوت فوق وتحت 5 ثواني وضيف تطبيقات."
+                    info.visibility = View.VISIBLE
+                    parentBtn.visibility = View.VISIBLE
+                } else {
+                    info.visibility = View.GONE
+                }
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -95,20 +119,22 @@ class LauncherActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun loadApps(only: Set<String>?) {
-        io.execute {
-            val list = try { AppIcons.load(this, only) } catch (_: Exception) { emptyList() }
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                apps = list
-                empty.visibility = if (list.isEmpty() && only != null) View.VISIBLE else View.GONE
-                if (only == null) {
-                    warn.text = "القفل مطفي. افتح KidsLock - ولي الأمر لتشغيله."
-                    warn.visibility = View.VISIBLE
-                }
-                grid.adapter = Adapter(list)
-            }
-        }
+    private fun showOff() {
+        title.text = "KidsLock"
+        warn.visibility = View.GONE
+        parentBtn.visibility = View.GONE
+        info.visibility = View.GONE
+        grid.visibility = View.GONE
+        offBox.visibility = View.VISIBLE
+    }
+
+    private fun goNormalHome() {
+        if (Kiosk.openNormalHome(this)) finish()
+    }
+
+    private fun openUnlock() {
+        startActivity(Intent(this, UnlockActivity::class.java)
+            .putExtra(UnlockActivity.EXTRA_MODE, UnlockActivity.MODE_EXIT))
     }
 
     private fun launch(pkg: String) {

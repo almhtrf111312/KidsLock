@@ -116,8 +116,7 @@ class UnlockActivity : AppCompatActivity() {
     private fun success() {
         Prefs.resetFails(this)
         if (mode == MODE_EXIT) {
-            Prefs.setLocked(this, false)
-            Kiosk.stopWatcher(this)
+            Kiosk.stopLock(this)
             if (!Kiosk.openNormalHome(this)) {
                 startActivity(android.content.Intent(this, MainActivity::class.java)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))

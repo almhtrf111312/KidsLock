@@ -42,18 +42,28 @@
 
         <activity
             android:name=".LauncherActivity"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="singleTask"
+            android:taskAffinity="com.kidslock.app.kids"
             android:stateNotNeeded="true"
             android:excludeFromRecents="true"
             android:theme="@style/Theme.KidsLock.NoBar"
-            android:label="@string/app_name">
+            android:label="@string/app_name" />
+
+        <!-- The home-screen entry. Enabled only while the lock is on, so after unlocking
+             the phone's normal launcher is the home screen again. -->
+        <activity-alias
+            android:name=".KidsHome"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:targetActivity=".LauncherActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <activity
             android:name=".UnlockActivity"

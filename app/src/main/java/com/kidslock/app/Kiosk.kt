@@ -85,13 +85,48 @@ object Kiosk {
         return homes.firstOrNull()
     }
 
-    /** Opens the phone's normal home screen. Returns false if none was found. */
+    // ---- KidsLock as home screen (only while locked) ----
+
+    private fun homeAlias(c: Context) = ComponentName(c.packageName, "com.kidslock.app.KidsHome")
+
+    fun homeEnabled(c: Context): Boolean =
+        c.packageManager.getComponentEnabledSetting(homeAlias(c)) ==
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
+    fun setHomeEnabled(c: Context, on: Boolean) {
+        try {
+            c.packageManager.setComponentEnabledSetting(
+                homeAlias(c),
+                if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Ends the lock completely: no guard, no watcher, and KidsLock stops being a home screen. */
+    fun stopLock(c: Context) {
+        Prefs.setLocked(c, false)
+        stopWatcher(c)
+        setHomeEnabled(c, false)
+    }
+
+    /**
+     * Opens the phone's normal home screen. Once the KidsLock home entry is off, a plain HOME
+     * intent goes to the phone's own launcher. Returns false if nothing could be opened.
+     */
     fun openNormalHome(c: Context): Boolean {
+        if (!homeEnabled(c)) {
+            try {
+                c.startActivity(homeIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (_: Exception) {
+            }
+        }
         val cn = normalHome(c) ?: return false
         return try {
-            c.startActivity(
-                homeIntent().setComponent(cn).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            c.startActivity(homeIntent().setComponent(cn).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         } catch (_: Exception) {
             false
