@@ -149,10 +149,16 @@ class LockedVideoActivity : AppCompatActivity() {
         web?.onResume()
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        Kiosk.holdLock(this)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!LockAccessibilityService.connected && ExitHold.onKey(this, event)) return true
         return super.dispatchKeyEvent(event)
     }
+
 
     override fun onPause() {
         web?.onPause()

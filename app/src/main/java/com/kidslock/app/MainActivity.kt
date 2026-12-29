@@ -54,6 +54,12 @@ class MainActivity : AppCompatActivity() {
             addView(box)
         })
         parentOk = false
+        // While locked, opening the app icon must not leave the lock. The parent exits with the volume hold.
+        if (Prefs.isLocked(this)) {
+            Kiosk.holdLock(this)
+            finish()
+            return
+        }
         if (!Prefs.hasPassword(this)) askNewPassword(first = true) else askParent()
     }
 
@@ -316,6 +322,8 @@ class MainActivity : AppCompatActivity() {
         val missing = ArrayList<String>()
         if (!Prefs.hasPassword(this)) missing.add("كلمة سر ولي الأمر")
         if (!Kiosk.accessibilityEnabled(this)) missing.add("خدمة إمكانية الوصول")
+        if (!Settings.canDrawOverlays(this)) missing.add("الظهور فوق التطبيقات")
+        if (!Kiosk.hasUsageAccess(this)) missing.add("بيانات الاستخدام")
         if (missing.isNotEmpty()) {
             AlertDialog.Builder(this)
                 .setTitle("ناقص شي ضروري")
@@ -325,8 +333,6 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val weak = ArrayList<String>()
-        if (!Settings.canDrawOverlays(this)) weak.add("الظهور فوق التطبيقات")
-        if (!Kiosk.hasUsageAccess(this)) weak.add("بيانات الاستخدام")
         if (Prefs.lockedVideo(this) == null && Prefs.allowed(this).isEmpty()) weak.add("ما اخترت ولا تطبيق ولا فيديو")
         val extra = if (weak.isEmpty()) "" else "\n\nناقص: " + weak.joinToString("، ") + "."
         AlertDialog.Builder(this)
