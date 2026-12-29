@@ -163,6 +163,37 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, AppsActivity::class.java))
         })
 
+        box.addView(text("قفل على فيديو يوتيوب", 17f, true))
+        val savedVideo = Prefs.lockedVideo(this)
+        box.addView(text(
+            if (savedVideo == null) "ما في فيديو مقفول. إذا حطيت رابط، القفل بيفتح هالفيديو لحاله، والطفل ما بيقدر يقلّب لفيديو تاني."
+            else "الفيديو المقفول: $savedVideo",
+            13f
+        ))
+        val link = EditText(this).apply {
+            hint = "رابط فيديو يوتيوب"
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            if (savedVideo != null) setText("https://www.youtube.com/watch?v=$savedVideo")
+        }
+        box.addView(link)
+        box.addView(button("حفظ الفيديو") {
+            val id = YoutubeLink.videoId(link.text.toString())
+            if (id == null) {
+                Toast.makeText(this, "هاد مو رابط فيديو يوتيوب", Toast.LENGTH_LONG).show()
+            } else {
+                Prefs.setLockedVideo(this, id)
+                Toast.makeText(this, "انحفظ. وقت تشغيل القفل بينفتح هالفيديو بس.", Toast.LENGTH_LONG).show()
+                render()
+            }
+        })
+        if (savedVideo != null) {
+            box.addView(button("شيل قفل الفيديو") {
+                Prefs.setLockedVideo(this, null)
+                render()
+            })
+        }
+
         box.addView(text("2) كلمة السر والبصمة", 17f, true))
         box.addView(button("تغيير كلمة السر") { askNewPassword(first = false) })
         val bioState = BiometricManager.from(this).canAuthenticate(BIOMETRIC_WEAK)
@@ -328,7 +359,7 @@ class MainActivity : AppCompatActivity() {
         val weak = ArrayList<String>()
         if (!Settings.canDrawOverlays(this)) weak.add("الظهور فوق التطبيقات")
         if (!Kiosk.hasUsageAccess(this)) weak.add("بيانات الاستخدام")
-        if (Prefs.allowed(this).isEmpty()) weak.add("ما اخترت ولا تطبيق")
+        if (Prefs.lockedVideo(this) == null && Prefs.allowed(this).isEmpty()) weak.add("ما اخترت ولا تطبيق ولا فيديو")
         if (weak.isNotEmpty()) {
             AlertDialog.Builder(this)
                 .setTitle("تنبيه")
@@ -363,7 +394,8 @@ class MainActivity : AppCompatActivity() {
     private fun doStart() {
         Prefs.setLocked(this, true)
         Kiosk.startWatcher(this)
-        startActivity(Intent(this, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val screen = if (Prefs.lockedVideo(this) != null) LockedVideoActivity::class.java else LauncherActivity::class.java
+        startActivity(Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         parentOk = false
         finish()
     }

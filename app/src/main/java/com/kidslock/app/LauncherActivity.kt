@@ -75,6 +75,11 @@ class LauncherActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Prefs.isLocked(this) && Prefs.lockedVideo(this) != null) {
+            startActivity(Intent(this, LockedVideoActivity::class.java))
+            finish()
+            return
+        }
         if (!Prefs.isLocked(this)) {
             showOff()
             // Make sure KidsLock is not left as the home screen, then step aside.
