@@ -4,7 +4,7 @@
     <string name="parent_panel">KidsLock - ولي الأمر</string>
     <string name="unlock_title">فك القفل</string>
     <string name="choose_apps">التطبيقات المسموحة</string>
-    <string name="accessibility_desc">خدمة قفل الأطفال: بترجّع الطفل لقائمة التطبيقات المسموحة إذا حاول يطلع منها، وبتلقط كبسة الصوت فوق وتحت مع بعض 10 ثواني لفتح شاشة فك القفل.</string>
+    <string name="accessibility_desc">خدمة قفل الأطفال: بترجّع الطفل لقائمة التطبيقات المسموحة إذا حاول يطلع منها، وبتلقط كبسة الصوت فوق وتحت مع بعض 5 ثواني لفتح شاشة فك القفل.</string>
     <string name="admin_desc">منع حذف KidsLock بدون ما يتوقف هالخيار أول.</string>
     <string name="admin_disable_warning">إيقاف هالخيار بيسمح بحذف KidsLock.</string>
 </resources>

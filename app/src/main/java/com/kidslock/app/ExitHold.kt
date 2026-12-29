@@ -8,12 +8,12 @@ import android.os.Looper
 import android.view.KeyEvent
 
 /**
- * Parent exit while locked: volume up and volume down held together for 10 seconds
+ * Parent exit while locked: volume up and volume down held together for 5 seconds
  * opens the password screen. A short slip of one key does not restart the count.
  * Used by the accessibility service, and by the locked screens if that service is off.
  */
 object ExitHold {
-    const val HOLD_MS = 10_000L
+    const val HOLD_MS = 5_000L
     private const val GRACE_MS = 400L
 
     private val handler = Handler(Looper.getMainLooper())
