@@ -42,21 +42,22 @@ class UnlockActivity : AppCompatActivity() {
         }
 
         val root = vbox().apply {
-            setPadding(dp(24), dp(32), dp(24), dp(24))
-            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(20), dp(28), dp(20), dp(24))
+            setBackgroundColor(kl(R.color.kl_bg))
         }
-        root.addView(text("كلمة سر ولي الأمر", 20f, true))
-        pw = EditText(this).apply {
+        val card = section()
+        card.addView(text("كلمة سر ولي الأمر", 20f, true))
+        pw = field("كلمة السر").apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            hint = "كلمة السر"
             isSingleLine = true
         }
-        root.addView(pw, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        msg = text("", 14f)
-        root.addView(msg)
-        root.addView(button("فتح") { tryPassword() })
-        if (bioUsable()) root.addView(button("البصمة") { showBio() })
-        root.addView(button("رجوع") { finish() })
+        card.addView(pw, wide())
+        msg = muted("")
+        card.addView(msg)
+        card.addView(button("فتح") { tryPassword() }.primary(), wide())
+        if (bioUsable()) card.addView(button("البصمة") { showBio() }.quiet(), wide())
+        card.addView(button("رجوع") { finish() }.quiet(), wide())
+        root.addView(card, sectionGap())
         setContentView(root)
 
         if (mode == MODE_EXIT && bioUsable()) root.post { showBio() }

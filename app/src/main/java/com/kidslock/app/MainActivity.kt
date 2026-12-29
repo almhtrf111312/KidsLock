@@ -53,8 +53,11 @@ class MainActivity : AppCompatActivity() {
         // Lock is off: KidsLock must not stay the home screen.
         if (!Prefs.isLocked(this) && !pendingStart) Kiosk.setHomeEnabled(this, false)
         Kiosk.rememberCurrentHome(this)
-        box = vbox().apply { setPadding(dp(16), dp(12), dp(16), dp(24)) }
-        setContentView(ScrollView(this).apply { addView(box) })
+        box = vbox().apply { setPadding(dp(16), dp(12), dp(16), dp(28)) }
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(kl(R.color.kl_bg))
+            addView(box)
+        })
         parentOk = false
         if (!Prefs.hasPassword(this)) askNewPassword(first = true) else askParent()
     }
@@ -113,16 +116,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun askNewPassword(first: Boolean) {
         val wrap = vbox().apply { setPadding(dp(20), dp(8), dp(20), 0) }
-        val a = EditText(this).apply {
+        val a = field("كلمة السر (4 خانات أو أكتر)").apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            hint = "كلمة السر (4 خانات أو أكتر)"
         }
-        val b = EditText(this).apply {
+        val b = field("أعد كتابة كلمة السر").apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            hint = "أعد كتابة كلمة السر"
         }
-        wrap.addView(a)
-        wrap.addView(b)
+        wrap.addView(a, wide())
+        wrap.addView(b, wide())
         val d = AlertDialog.Builder(this)
             .setTitle(if (first) "حط كلمة سر ولي الأمر" else "كلمة سر جديدة")
             .setView(wrap)
@@ -156,28 +157,32 @@ class MainActivity : AppCompatActivity() {
         if (!parentOk) return
         box.removeAllViews()
         val locked = Prefs.isLocked(this)
-        box.addView(text(if (locked) "الحالة: القفل شغّال" else "الحالة: القفل مطفي", 18f, true))
+        val status = section()
+        status.addView(text(if (locked) "الحالة: القفل شغّال" else "الحالة: القفل مطفي", 20f, true))
+        status.addView(muted(if (locked) "الهاتف مقفول على اللي اخترته." else "القفل مطفي. جهّز الخيارات وبعدين شغّله."))
+        box.addView(status, sectionGap())
 
-        box.addView(text("1) التطبيقات", 17f, true))
-        box.addView(button("اختيار التطبيقات المسموحة (${Prefs.allowed(this).size})") {
+        val apps = section()
+        apps.addView(text("1) التطبيقات", 16f, true))
+        apps.addView(button("اختيار التطبيقات المسموحة (${Prefs.allowed(this).size})") {
             startActivity(Intent(this, AppsActivity::class.java))
-        })
+        }.quiet(), wide())
+        box.addView(apps, sectionGap())
 
-        box.addView(text("قفل على فيديو يوتيوب", 17f, true))
+        val video = section()
+        video.addView(text("قفل على فيديو يوتيوب", 16f, true))
         val savedVideo = Prefs.lockedVideo(this)
-        box.addView(text(
+        video.addView(muted(
             if (savedVideo == null) "ما في فيديو مقفول. إذا حطيت رابط، القفل بيفتح هالفيديو لحاله، والطفل ما بيقدر يقلّب لفيديو تاني."
-            else "الفيديو المقفول: $savedVideo",
-            13f
+            else "الفيديو المقفول: $savedVideo"
         ))
-        val link = EditText(this).apply {
-            hint = "رابط فيديو يوتيوب"
+        val link = field("رابط فيديو يوتيوب").apply {
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             if (savedVideo != null) setText("https://www.youtube.com/watch?v=$savedVideo")
         }
-        box.addView(link)
-        box.addView(button("حفظ الفيديو") {
+        video.addView(link, wide())
+        video.addView(button("حفظ الفيديو") {
             val id = YoutubeLink.videoId(link.text.toString())
             if (id == null) {
                 Toast.makeText(this, "هاد مو رابط فيديو يوتيوب", Toast.LENGTH_LONG).show()
@@ -186,19 +191,22 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "انحفظ. وقت تشغيل القفل بينفتح هالفيديو بس.", Toast.LENGTH_LONG).show()
                 render()
             }
-        })
+        }.quiet(), wide())
         if (savedVideo != null) {
-            box.addView(button("شيل قفل الفيديو") {
+            video.addView(button("شيل قفل الفيديو") {
                 Prefs.setLockedVideo(this, null)
                 render()
-            })
+            }.quiet(), wide())
         }
+        box.addView(video, sectionGap())
 
-        box.addView(text("2) كلمة السر والبصمة", 17f, true))
-        box.addView(button("تغيير كلمة السر") { askNewPassword(first = false) })
+        val secret = section()
+        secret.addView(text("2) كلمة السر والبصمة", 16f, true))
+        secret.addView(button("تغيير كلمة السر") { askNewPassword(first = false) }.quiet(), wide())
         val bioState = BiometricManager.from(this).canAuthenticate(BIOMETRIC_WEAK)
         val bio = CheckBox(this).apply {
             text = "فك القفل بالبصمة كمان"
+            textSize = 16f
             isChecked = Prefs.biometric(this@MainActivity) && bioState == BiometricManager.BIOMETRIC_SUCCESS
             isEnabled = bioState == BiometricManager.BIOMETRIC_SUCCESS
         }
@@ -210,81 +218,89 @@ class MainActivity : AppCompatActivity() {
                 confirmBio { Prefs.setBiometric(this, true); render() }
             }
         }
-        box.addView(bio)
+        secret.addView(bio, wide())
         if (bioState != BiometricManager.BIOMETRIC_SUCCESS) {
-            box.addView(text("ما في بصمة مسجلة على الجهاز، سجّلها من إعدادات الهاتف أول.", 13f))
+            secret.addView(muted("ما في بصمة مسجلة على الجهاز، سجّلها من إعدادات الهاتف أول."))
         }
-        box.addView(text("انتبه: أي بصمة مسجلة على الهاتف بتفتح القفل. لا تسجّل بصمة الطفل على الجهاز.", 13f))
+        secret.addView(muted("انتبه: أي بصمة مسجلة على الهاتف بتفتح القفل. لا تسجّل بصمة الطفل على الجهاز."))
+        box.addView(secret, sectionGap())
 
-        box.addView(text("3) أذونات الهاتف", 17f, true))
-        permRow("خدمة KidsLock بإمكانية الوصول (ضروري)", Kiosk.accessibilityEnabled(this)) {
+        val perms = section()
+        perms.addView(text("3) أذونات الهاتف", 16f, true))
+        permRow(perms, "خدمة KidsLock بإمكانية الوصول (ضروري)", Kiosk.accessibilityEnabled(this)) {
             open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
         if (Build.VERSION.SDK_INT >= 33 && !Kiosk.accessibilityEnabled(this)) {
-            box.addView(text("إذا الهاتف قال \"إعداد مقيّد\": افتح معلومات التطبيق، اكبس النقاط التلاتة فوق، واختار \"السماح بالإعدادات المقيّدة\"، وبعدين ارجع شغّل الخدمة.", 13f))
-            box.addView(button("فتح معلومات التطبيق") { openAppDetails() })
+            perms.addView(muted("إذا الهاتف قال \"إعداد مقيّد\": افتح معلومات التطبيق، اكبس النقاط التلاتة فوق، واختار \"السماح بالإعدادات المقيّدة\"، وبعدين ارجع شغّل الخدمة."))
+            perms.addView(button("فتح معلومات التطبيق") { openAppDetails() }.quiet(), wide())
         }
-        permRow("الظهور فوق التطبيقات (حماية إضافية)", Settings.canDrawOverlays(this)) {
+        permRow(perms, "الظهور فوق التطبيقات (حماية إضافية)", Settings.canDrawOverlays(this)) {
             open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
-        permRow("الوصول لبيانات الاستخدام (حماية إضافية)", Kiosk.hasUsageAccess(this)) {
+        permRow(perms, "الوصول لبيانات الاستخدام (حماية إضافية)", Kiosk.hasUsageAccess(this)) {
             open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
-        permRow("بلا قيود على البطارية", Kiosk.ignoresBattery(this)) {
+        permRow(perms, "بلا قيود على البطارية", Kiosk.ignoresBattery(this)) {
             open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")),
                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
-        permRow("منع حذف التطبيق (مدير الجهاز)", Kiosk.adminActive(this)) {
+        permRow(perms, "منع حذف التطبيق (مدير الجهاز)", Kiosk.adminActive(this)) {
             open(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, Kiosk.adminComponent(this))
                 .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, getString(R.string.admin_desc)))
         }
-        box.addView(text("لا تربط أي خدمة باختصار أزرار الصوت بإعدادات إمكانية الوصول، لأن كبس الصوتين مع بعض بيشغّل الاختصار.", 13f))
+        perms.addView(muted("لا تربط أي خدمة باختصار أزرار الصوت بإعدادات إمكانية الوصول، لأن كبس الصوتين مع بعض بيشغّل الاختصار."))
+        box.addView(perms, sectionGap())
 
         if (Kiosk.isXiaomi()) {
-            box.addView(text("4) شاومي / ريدمي / بوكو", 17f, true))
-            box.addView(text("هاد ما بقدر أتأكد منه من جوّا التطبيق، لازم تفعّلهم بإيدك:", 13f))
-            box.addView(button("التشغيل التلقائي: فعّل KidsLock") {
+            val mi = section()
+            mi.addView(text("4) شاومي / ريدمي / بوكو", 16f, true))
+            mi.addView(muted("هاد ما بقدر أتأكد منه من جوّا التطبيق، لازم تفعّلهم بإيدك:"))
+            mi.addView(button("التشغيل التلقائي: فعّل KidsLock") {
                 open(Intent().setComponent(ComponentName("com.miui.securitycenter",
                     "com.miui.permcenter.autostart.AutoStartManagementActivity")))
-            })
-            box.addView(button("أذونات أخرى: \"عرض النوافذ المنبثقة أثناء العمل بالخلفية\" و\"الظهور فوق التطبيقات\"") {
+            }.quiet(), wide())
+            mi.addView(button("أذونات أخرى: \"عرض النوافذ المنبثقة أثناء العمل بالخلفية\" و\"الظهور فوق التطبيقات\"") {
                 open(Intent("miui.intent.action.APP_PERM_EDITOR")
                     .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
                     .putExtra("extra_pkgname", packageName),
                     Intent("miui.intent.action.APP_PERM_EDITOR")
                         .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.AppPermissionsEditorActivity")
                         .putExtra("extra_pkgname", packageName))
-            })
-            box.addView(button("توفير البطارية: اختار \"بلا قيود\"") { openAppDetails() })
-            box.addView(text("وبشاشة التطبيقات الأخيرة اكبس مطوّل على KidsLock واقفله (القفل الصغير) حتى ما ينسكّر.", 13f))
+            }.quiet(), wide())
+            mi.addView(button("توفير البطارية: اختار \"بلا قيود\"") { openAppDetails() }.quiet(), wide())
+            mi.addView(muted("وبشاشة التطبيقات الأخيرة اكبس مطوّل على KidsLock واقفله (القفل الصغير) حتى ما ينسكّر."))
+            box.addView(mi, sectionGap())
         }
 
-        box.addView(text("طريقة الخروج: اكبس زر الصوت فوق وزر الصوت تحت مع بعض، وضل كابس 10 ثواني. بتطلع شاشة كلمة السر أو البصمة.", 15f, true))
-
-        box.addView(text("الشاشة الرئيسية: KidsLock بيصير شاشة رئيسية بس وقت تكبس تشغيل القفل، ووقت تفك القفل بيرجع لانشر الهاتف لحاله.", 13f))
+        val exit = section()
+        exit.addView(text("طريقة الخروج: اكبس زر الصوت فوق وزر الصوت تحت مع بعض، وضل كابس 10 ثواني. بتطلع شاشة كلمة السر أو البصمة.", 15f, true))
+        exit.addView(muted("الشاشة الرئيسية: KidsLock بيصير شاشة رئيسية بس وقت تكبس تشغيل القفل، ووقت تفك القفل بيرجع لانشر الهاتف لحاله."))
         if (locked) {
-            box.addView(button("إيقاف القفل") {
+            exit.addView(button("إيقاف القفل") {
                 Kiosk.stopLock(this)
                 render()
-            })
+            }.danger(), wide())
         } else {
-            box.addView(button("▶ تشغيل القفل") { startLock() })
+            exit.addView(button("▶ تشغيل القفل") { startLock() }.primary(), wide())
         }
-        box.addView(button("إلغاء KidsLock كشاشة رئيسية") {
+        exit.addView(button("إلغاء KidsLock كشاشة رئيسية") {
             Kiosk.stopLock(this)
             Toast.makeText(this, "رجع لانشر الهاتف الأساسي", Toast.LENGTH_SHORT).show()
             Kiosk.openNormalHome(this)
             render()
-        })
+        }.quiet(), wide())
+        box.addView(exit, sectionGap())
     }
 
-    private fun permRow(title: String, ok: Boolean, action: () -> Unit) {
-        val row = hbox()
-        row.addView(text((if (ok) "✅ " else "❌ ") + title, 15f),
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        if (!ok) row.addView(button("فتح", action))
-        box.addView(row)
+    private fun permRow(parent: LinearLayout, title: String, ok: Boolean, action: () -> Unit) {
+        val row = hbox().apply { setPadding(0, dp(6), 0, dp(6)) }
+        val label = text(title, 15f)
+        label.setTextColor(kl(if (ok) R.color.kl_ok else R.color.kl_text))
+        row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(muted(if (ok) "جاهز" else "ناقص"))
+        if (!ok) row.addView(button("فتح", action).quiet())
+        parent.addView(row)
     }
 
     private fun confirmBio(onOk: () -> Unit) {

@@ -83,9 +83,9 @@ class LockedVideoActivity : AppCompatActivity() {
             setPadding(dp(8), dp(8), dp(8), dp(12))
             gravity = Gravity.CENTER
         }
-        bar.addView(button("رجوع ١٠ ث") { seekBy(-10) }, weight())
-        bar.addView(button("تشغيل / إيقاف") { runJs("toggle()") }, weight())
-        bar.addView(button("تقديم ١٠ ث") { seekBy(10) }, weight())
+        bar.addView(barButton("رجوع ١٠ ث") { seekBy(-10) }, weight())
+        bar.addView(barButton("تشغيل / إيقاف") { runJs("toggle()") }, weight())
+        bar.addView(barButton("تقديم ١٠ ث") { seekBy(10) }, weight())
         root.addView(
             bar,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
@@ -103,7 +103,7 @@ class LockedVideoActivity : AppCompatActivity() {
                 Intent(this, UnlockActivity::class.java)
                     .putExtra(UnlockActivity.EXTRA_MODE, UnlockActivity.MODE_EXIT)
             )
-        }.apply { visibility = View.GONE }
+        }.quiet().apply { visibility = View.GONE }
         root.addView(
             parentBtn,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.KidsLock" parent="Theme.Material3.DayNight">
+        <item name="colorPrimary">@color/kl_primary</item>
+        <item name="colorOnPrimary">@color/kl_on_primary</item>
+        <item name="colorSurface">@color/kl_surface</item>
+        <item name="android:colorBackground">@color/kl_bg</item>
+        <item name="android:textColorPrimary">@color/kl_text</item>
+        <item name="android:textColorSecondary">@color/kl_muted</item>
+        <item name="android:statusBarColor">@color/kl_bg</item>
+        <item name="android:navigationBarColor">@color/kl_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="Theme.KidsLock.NoBar" parent="Theme.KidsLock">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
+</resources>

@@ -32,18 +32,22 @@ class LauncherActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = vbox().apply { setPadding(dp(12), dp(24), dp(12), dp(12)) }
-        title = text("🔒 KidsLock", 22f, true).apply { gravity = Gravity.CENTER }
+        val root = vbox().apply {
+            setPadding(dp(16), dp(20), dp(16), dp(12))
+            setBackgroundColor(kl(R.color.kl_bg))
+        }
+        title = text("KidsLock", 22f, true).apply { gravity = Gravity.CENTER }
         warn = text("", 14f).apply {
-            setTextColor(0xFFC62828.toInt())
+            setTextColor(kl(R.color.kl_danger))
             visibility = View.GONE
         }
         info = text("", 16f).apply { gravity = Gravity.CENTER }
         // Safe way out for the parent if the phone switched the volume-key service off.
-        parentBtn = button("ولي الأمر: فك القفل") { openUnlock() }.apply { visibility = View.GONE }
+        parentBtn = button("ولي الأمر: فك القفل") { openUnlock() }.quiet().apply { visibility = View.GONE }
         grid = GridView(this).apply {
             numColumns = 4
-            verticalSpacing = dp(16)
+            verticalSpacing = dp(18)
+            horizontalSpacing = dp(8)
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             setOnItemClickListener { _, _, pos, _ -> launch(apps[pos].pkg) }
         }
@@ -51,12 +55,12 @@ class LauncherActivity : AppCompatActivity() {
         offBox = vbox().apply {
             visibility = View.GONE
             addView(text("القفل مطفي", 18f, true))
-            addView(button("الشاشة الرئيسية للهاتف") { goNormalHome() })
+            addView(button("الشاشة الرئيسية للهاتف") { goNormalHome() }.primary(), wide())
             addView(button("شاشة ولي الأمر") {
                 startActivity(Intent(this@LauncherActivity, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 finish()
-            })
+            }.quiet(), wide())
         }
         root.addView(
             lockDots(0xFF9E9E9E.toInt()),
@@ -175,11 +179,16 @@ class LauncherActivity : AppCompatActivity() {
                     gravity = Gravity.CENTER
                     maxLines = 2
                     textSize = 12f
+                    setTextColor(kl(R.color.kl_text))
+                    setPadding(dp(2), dp(6), dp(2), 0)
                 })
             }
             val e = list[position]
             (box.getChildAt(0) as ImageView).setImageDrawable(e.icon)
-            (box.getChildAt(1) as TextView).text = e.label
+            (box.getChildAt(1) as TextView).apply {
+                text = e.label
+                setTextColor(kl(R.color.kl_text))
+            }
             return box
         }
     }
