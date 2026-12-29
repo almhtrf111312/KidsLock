@@ -36,7 +36,11 @@ class UnlockActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         mode = intent.getIntExtra(EXTRA_MODE, MODE_VERIFY)
         if (!Prefs.hasPassword(this)) {
-            // Should never happen; never trap anyone.
+            // No password means the lock stays on. The parent sets one from the parent panel.
+            if (mode == MODE_EXIT) {
+                finish()
+                return
+            }
             success()
             return
         }
@@ -56,6 +60,7 @@ class UnlockActivity : AppCompatActivity() {
         card.addView(msg)
         card.addView(button("فتح") { tryPassword() }.primary(), wide())
         if (bioUsable()) card.addView(button("البصمة") { showBio() }.quiet(), wide())
+        // Leaving this screen without the password keeps the lock on.
         card.addView(button("رجوع") { finish() }.quiet(), wide())
         root.addView(card, sectionGap())
         setContentView(root)

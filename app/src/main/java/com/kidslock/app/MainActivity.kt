@@ -3,7 +3,6 @@ package com.kidslock.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
-import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -34,8 +33,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var box: LinearLayout
-    private var pendingStart = false
-    private var waitingHomeSettings = false
 
     private val verify = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
@@ -48,10 +45,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingStart = savedInstanceState?.getBoolean("pendingStart") ?: false
-        waitingHomeSettings = savedInstanceState?.getBoolean("waitingHome") ?: false
-        // Lock is off: KidsLock must not stay the home screen.
-        if (!Prefs.isLocked(this) && !pendingStart) Kiosk.setHomeEnabled(this, false)
+        // KidsLock is no longer a home screen. If an older version left it as home, turn that off.
+        Kiosk.setHomeEnabled(this, false)
         Kiosk.rememberCurrentHome(this)
         box = vbox().apply { setPadding(dp(16), dp(12), dp(16), dp(28)) }
         setContentView(ScrollView(this).apply {
@@ -60,12 +55,6 @@ class MainActivity : AppCompatActivity() {
         })
         parentOk = false
         if (!Prefs.hasPassword(this)) askNewPassword(first = true) else askParent()
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean("pendingStart", pendingStart)
-        outState.putBoolean("waitingHome", waitingHomeSettings)
     }
 
     override fun onStop() {
@@ -85,18 +74,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         Kiosk.rememberCurrentHome(this)
-        if (pendingStart && waitingHomeSettings) {
-            // We are on our way to the phone's home-screen settings; check when the parent comes back.
-            waitingHomeSettings = false
-        } else if (pendingStart) {
-            pendingStart = false
-            if (Kiosk.isDefaultHome(this)) {
-                doStart()
-                return
-            }
-            Kiosk.setHomeEnabled(this, false)
-            Toast.makeText(this, "ما انختار KidsLock كشاشة رئيسية، القفل ما اشتغل", Toast.LENGTH_LONG).show()
-        }
         if (parentOk) render()
     }
 
@@ -275,7 +252,7 @@ class MainActivity : AppCompatActivity() {
 
         val exit = section()
         exit.addView(text("طريقة الخروج: اكبس زر الصوت فوق وزر الصوت تحت مع بعض، وضل كابس 10 ثواني. بتطلع شاشة كلمة السر أو البصمة.", 15f, true))
-        exit.addView(muted("الشاشة الرئيسية: KidsLock بيصير شاشة رئيسية بس وقت تكبس تشغيل القفل، ووقت تفك القفل بيرجع لانشر الهاتف لحاله."))
+        exit.addView(muted("القفل ما بيحتاج يصير شاشة رئيسية. بعد التشغيل، الطفل ما بيقدر يطلع إلا بكبس زر الصوت فوق وتحت 10 ثواني، وبعدين كلمة السر."))
         if (locked) {
             exit.addView(button("إيقاف القفل") {
                 Kiosk.stopLock(this)
@@ -284,12 +261,14 @@ class MainActivity : AppCompatActivity() {
         } else {
             exit.addView(button("▶ تشغيل القفل") { startLock() }.primary(), wide())
         }
-        exit.addView(button("إلغاء KidsLock كشاشة رئيسية") {
-            Kiosk.stopLock(this)
-            Toast.makeText(this, "رجع لانشر الهاتف الأساسي", Toast.LENGTH_SHORT).show()
-            Kiosk.openNormalHome(this)
-            render()
-        }.quiet(), wide())
+        if (Kiosk.isDefaultHome(this) || Kiosk.homeEnabled(this)) {
+            exit.addView(button("إلغاء KidsLock كشاشة رئيسية") {
+                Kiosk.setHomeEnabled(this, false)
+                Toast.makeText(this, "رجع لانشر الهاتف الأساسي", Toast.LENGTH_SHORT).show()
+                Kiosk.openNormalHome(this)
+                render()
+            }.quiet(), wide())
+        }
         box.addView(exit, sectionGap())
     }
 
@@ -317,34 +296,6 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        @Suppress("DEPRECATION")
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 7 && pendingStart && !Kiosk.isDefaultHome(this)) {
-            // Some phones (Xiaomi) answer the system request without showing it: open the settings screen.
-            waitingHomeSettings = true
-            open(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
-                Intent(Settings.ACTION_SETTINGS))
-        }
-    }
-
-    private fun requestHome() {
-        if (Build.VERSION.SDK_INT >= 29) {
-            val rm = getSystemService(RoleManager::class.java)
-            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
-                try {
-                    @Suppress("DEPRECATION")
-                    startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), 7)
-                    return
-                } catch (_: Exception) {
-                }
-            }
-        }
-        open(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
-            Intent(Settings.ACTION_SETTINGS))
-    }
-
     private fun openAppDetails() {
         open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
     }
@@ -363,6 +314,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startLock() {
         val missing = ArrayList<String>()
+        if (!Prefs.hasPassword(this)) missing.add("كلمة سر ولي الأمر")
         if (!Kiosk.accessibilityEnabled(this)) missing.add("خدمة إمكانية الوصول")
         if (missing.isNotEmpty()) {
             AlertDialog.Builder(this)
@@ -380,34 +332,16 @@ class MainActivity : AppCompatActivity() {
             AlertDialog.Builder(this)
                 .setTitle("تنبيه")
                 .setMessage("ناقص: " + weak.joinToString("، ") + ". بدك تكمل هيك؟")
-                .setPositiveButton("كمّل") { _, _ -> becomeHomeThenStart() }
+                .setPositiveButton("كمّل") { _, _ -> doStart() }
                 .setNegativeButton("لا", null)
                 .show()
         } else {
-            becomeHomeThenStart()
-        }
-    }
-
-    /** Turns on the KidsLock home entry and, if needed, asks the phone to make it the default home. */
-    private fun becomeHomeThenStart() {
-        Kiosk.setHomeEnabled(this, true)
-        if (Kiosk.isDefaultHome(this)) {
             doStart()
-            return
         }
-        AlertDialog.Builder(this)
-            .setTitle("خطوة أخيرة")
-            .setMessage("الهاتف رح يسألك عن الشاشة الرئيسية: اختار KidsLock (ودائماً إذا سألك). بعدها القفل بيشتغل لحاله.")
-            .setCancelable(false)
-            .setPositiveButton("تمام") { _, _ ->
-                pendingStart = true
-                requestHome()
-            }
-            .setNegativeButton("إلغاء") { _, _ -> Kiosk.setHomeEnabled(this, false) }
-            .show()
     }
 
     private fun doStart() {
+        Kiosk.setHomeEnabled(this, false)
         Prefs.setLocked(this, true)
         Kiosk.startWatcher(this)
         val screen = if (Prefs.lockedVideo(this) != null) LockedVideoActivity::class.java else LauncherActivity::class.java
