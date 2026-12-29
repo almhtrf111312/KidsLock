@@ -3,6 +3,7 @@ package com.kidslock.app
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
@@ -57,6 +58,10 @@ class LauncherActivity : AppCompatActivity() {
                 finish()
             })
         }
+        root.addView(
+            lockDots(0xFF9E9E9E.toInt()),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        )
         root.addView(title)
         root.addView(warn)
         root.addView(parentBtn)
@@ -109,7 +114,7 @@ class LauncherActivity : AppCompatActivity() {
                 apps = list
                 grid.adapter = Adapter(list)
                 if (list.isEmpty()) {
-                    info.text = "ما في تطبيقات مسموحة. ولي الأمر: اكبس الصوت فوق وتحت 5 ثواني وضيف تطبيقات."
+                    info.text = "ما في تطبيقات مسموحة. ولي الأمر: اكبس الصوت فوق وتحت 10 ثواني وضيف تطبيقات."
                     info.visibility = View.VISIBLE
                     parentBtn.visibility = View.VISIBLE
                 } else {
@@ -117,6 +122,12 @@ class LauncherActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // If the accessibility service is off, this screen still hears the volume keys.
+        if (!LockAccessibilityService.connected && ExitHold.onKey(this, event)) return true
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onDestroy() {

@@ -1,8 +1,10 @@
 package com.kidslock.app
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
@@ -26,6 +28,7 @@ class LockedVideoActivity : AppCompatActivity() {
 
     private var web: WebView? = null
     private var shownId: String? = null
+    private var parentBtn: View? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,6 +90,27 @@ class LockedVideoActivity : AppCompatActivity() {
             bar,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
         )
+        root.addView(
+            lockDots(0x66FFFFFF),
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(10)
+                marginEnd = dp(10)
+            }
+        )
+        // If the phone switched the volume-key service off, the parent still needs a way to the password.
+        parentBtn = button("ولي الأمر: فك القفل") {
+            startActivity(
+                Intent(this, UnlockActivity::class.java)
+                    .putExtra(UnlockActivity.EXTRA_MODE, UnlockActivity.MODE_EXIT)
+            )
+        }.apply { visibility = View.GONE }
+        root.addView(
+            parentBtn,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {
+                topMargin = dp(28)
+                marginStart = dp(8)
+            }
+        )
         setContentView(root)
         hideBars()
 
@@ -109,7 +133,14 @@ class LockedVideoActivity : AppCompatActivity() {
             return
         }
         hideBars()
+        parentBtn?.visibility =
+            if (!Kiosk.accessibilityEnabled(this) || !LockAccessibilityService.connected) View.VISIBLE else View.GONE
         web?.onResume()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!LockAccessibilityService.connected && ExitHold.onKey(this, event)) return true
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onPause() {
