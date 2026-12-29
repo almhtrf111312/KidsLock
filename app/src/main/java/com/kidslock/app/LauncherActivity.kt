@@ -132,6 +132,12 @@ class LauncherActivity : AppCompatActivity() {
         }
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Home, recents, or back must not leave the lock.
+        Kiosk.holdLock(this)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // If the accessibility service is off, this screen still hears the volume keys.
         if (!LockAccessibilityService.connected && ExitHold.onKey(this, event)) return true

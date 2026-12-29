@@ -76,6 +76,8 @@ class UnlockActivity : AppCompatActivity() {
     override fun onStop() {
         visible = false
         super.onStop()
+        // Back or leaving the password screen keeps the lock, and returns to it.
+        if (Prefs.isLocked(this)) Kiosk.holdLock(this)
     }
 
     private fun bioUsable(): Boolean =

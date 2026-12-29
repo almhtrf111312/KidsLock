@@ -45,9 +45,11 @@ class LockAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event == null) return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return
         if (!Prefs.isLocked(this)) return
-        val pkg = event.packageName?.toString() ?: return
+        val pkg = event.packageName?.toString() ?: foregroundPackage() ?: return
         val cls = event.className?.toString() ?: ""
 
         if (Kiosk.isSystemUi(pkg)) {
@@ -65,6 +67,9 @@ class LockAccessibilityService : AccessibilityService() {
         if (Kiosk.isAllowed(this, pkg)) return
         sendBack()
     }
+
+    private fun foregroundPackage(): String? =
+        rootInActiveWindow?.packageName?.toString()
 
     private fun sendBack() {
         val now = SystemClock.elapsedRealtime()

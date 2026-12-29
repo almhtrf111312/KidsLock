@@ -137,6 +137,12 @@ object Kiosk {
         }
     }
 
+    /** If the lock is still on, and the password screen is not open, put the child back on the locked screen. */
+    fun holdLock(c: Context) {
+        if (!Prefs.isLocked(c) || UnlockActivity.visible) return
+        bringBack(c)
+    }
+
     fun bringBack(c: Context) {
         val screen = if (Prefs.lockedVideo(c) != null) LockedVideoActivity::class.java else LauncherActivity::class.java
         try {
