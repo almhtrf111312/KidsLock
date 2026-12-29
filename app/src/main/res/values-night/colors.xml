@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kl_bg">#121316</color>
+    <color name="kl_surface">#1C1D21</color>
+    <color name="kl_primary">#A8C7FA</color>
+    <color name="kl_on_primary">#062E6F</color>
+    <color name="kl_text">#E3E2E6</color>
+    <color name="kl_muted">#C4C6D0</color>
+    <color name="kl_outline">#44474F</color>
+    <color name="kl_danger">#F2B8B5</color>
+    <color name="kl_ok">#7DDAA0</color>
+</resources>
