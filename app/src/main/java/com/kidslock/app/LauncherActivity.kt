@@ -69,6 +69,10 @@ class LauncherActivity : AppCompatActivity() {
         root.addView(title)
         root.addView(warn)
         root.addView(parentBtn)
+        root.addView(text("للخروج: اكبس الصوت فوق وتحت 5 ثواني، بعدين كلمة السر", 14f).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(8))
+        })
         root.addView(info)
         root.addView(offBox)
         root.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -118,7 +122,7 @@ class LauncherActivity : AppCompatActivity() {
                 apps = list
                 grid.adapter = Adapter(list)
                 if (list.isEmpty()) {
-                    info.text = "ما في تطبيقات مسموحة. ولي الأمر: اكبس الصوت فوق وتحت 10 ثواني وضيف تطبيقات."
+                    info.text = "ما في تطبيقات مسموحة. ولي الأمر: اكبس الصوت فوق وتحت 5 ثواني وضيف تطبيقات."
                     info.visibility = View.VISIBLE
                     parentBtn.visibility = View.VISIBLE
                 } else {

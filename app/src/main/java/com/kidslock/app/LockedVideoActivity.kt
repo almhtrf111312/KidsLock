@@ -61,8 +61,10 @@ class LockedVideoActivity : AppCompatActivity() {
                     return request.isForMainFrame
                 }
             }
+            // YouTube error 152-4 happens when the page claims to be youtube.com.
+            // The page must identify itself as this app, and the iframe still loads from YouTube.
             loadDataWithBaseURL(
-                "https://www.youtube.com",
+                EMBED_ORIGIN,
                 playerHtml(videoId),
                 "text/html",
                 "utf-8",
@@ -79,15 +81,24 @@ class LockedVideoActivity : AppCompatActivity() {
         }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
         val bar = hbox().apply {
-            setBackgroundColor(0xE6000000.toInt())
             setPadding(dp(8), dp(8), dp(8), dp(12))
             gravity = Gravity.CENTER
         }
         bar.addView(barButton("رجوع ١٠ ث") { seekBy(-10) }, weight())
         bar.addView(barButton("تشغيل / إيقاف") { runJs("toggle()") }, weight())
         bar.addView(barButton("تقديم ١٠ ث") { seekBy(10) }, weight())
+        val exitHint = text("للخروج: اكبس الصوت فوق وتحت 5 ثواني، بعدين كلمة السر", 13f).apply {
+            setTextColor(0xFFEEEEEE.toInt())
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(8), dp(8), 0)
+        }
+        val bottom = vbox().apply {
+            setBackgroundColor(0xE6000000.toInt())
+            addView(exitHint, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
         root.addView(
-            bar,
+            bottom,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
         )
         root.addView(
@@ -173,12 +184,18 @@ class LockedVideoActivity : AppCompatActivity() {
 
     private fun weight() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
 
+    companion object {
+        /** Third-party origin YouTube accepts for an embedded player. Not youtube.com. */
+        const val EMBED_ORIGIN = "https://com.kidslock.app"
+    }
+
     /** videoId is already checked as 11 safe characters, so it can go into the page. */
     private fun playerHtml(videoId: String): String = """
         <!DOCTYPE html>
         <html>
         <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+        <meta name="referrer" content="strict-origin-when-cross-origin">
         <style>
           html, body, #player { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
         </style>
@@ -202,12 +219,15 @@ class LockedVideoActivity : AppCompatActivity() {
                 disablekb: 1,
                 iv_load_policy: 3,
                 cc_load_policy: 0,
-                origin: 'https://www.youtube.com'
+                origin: '$EMBED_ORIGIN'
               },
               events: {
                 onReady: function (e) { e.target.playVideo(); },
                 onStateChange: function (e) {
                   if (e.data === 0) e.target.pauseVideo();
+                },
+                onError: function () {
+                  document.body.innerHTML = '<div style="color:#fff;padding:28px;font-size:18px;text-align:center">هالفيديو ما اشتغل جوّا القفل. ولي الأمر يقدر يحط رابط تاني.</div>';
                 }
               }
             });

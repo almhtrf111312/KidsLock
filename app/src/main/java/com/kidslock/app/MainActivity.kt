@@ -251,8 +251,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         val exit = section()
-        exit.addView(text("طريقة الخروج: اكبس زر الصوت فوق وزر الصوت تحت مع بعض، وضل كابس 10 ثواني. بتطلع شاشة كلمة السر أو البصمة.", 15f, true))
-        exit.addView(muted("القفل ما بيحتاج يصير شاشة رئيسية. بعد التشغيل، الطفل ما بيقدر يطلع إلا بكبس زر الصوت فوق وتحت 10 ثواني، وبعدين كلمة السر."))
+        exit.addView(text("طريقة الخروج: اكبس زر الصوت فوق وزر الصوت تحت مع بعض، وضل كابس 5 ثواني. بتطلع شاشة كلمة السر أو البصمة.", 15f, true))
+        exit.addView(muted("القفل ما بيحتاج يصير شاشة رئيسية. بعد التشغيل، الطفل ما بيقدر يطلع إلا بكبس زر الصوت فوق وتحت 5 ثواني، وبعدين كلمة السر. إذا ما انكتبت كلمة السر، القفل بيضل شغّال."))
         if (locked) {
             exit.addView(button("إيقاف القفل") {
                 Kiosk.stopLock(this)
@@ -328,16 +328,13 @@ class MainActivity : AppCompatActivity() {
         if (!Settings.canDrawOverlays(this)) weak.add("الظهور فوق التطبيقات")
         if (!Kiosk.hasUsageAccess(this)) weak.add("بيانات الاستخدام")
         if (Prefs.lockedVideo(this) == null && Prefs.allowed(this).isEmpty()) weak.add("ما اخترت ولا تطبيق ولا فيديو")
-        if (weak.isNotEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("تنبيه")
-                .setMessage("ناقص: " + weak.joinToString("، ") + ". بدك تكمل هيك؟")
-                .setPositiveButton("كمّل") { _, _ -> doStart() }
-                .setNegativeButton("لا", null)
-                .show()
-        } else {
-            doStart()
-        }
+        val extra = if (weak.isEmpty()) "" else "\n\nناقص: " + weak.joinToString("، ") + "."
+        AlertDialog.Builder(this)
+            .setTitle("قبل تشغيل القفل")
+            .setMessage("طريقة الخروج: اكبس زر الصوت فوق وزر الصوت تحت مع بعض، وضل كابس 5 ثواني. بعدها بتطلع كلمة السر. إذا ما انكتبت كلمة السر، القفل بيضل شغّال." + extra)
+            .setPositiveButton("تشغيل القفل") { _, _ -> doStart() }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun doStart() {

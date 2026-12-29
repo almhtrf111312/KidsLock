@@ -13,7 +13,7 @@ import android.view.accessibility.AccessibilityEvent
  * Main guard while locked:
  *  - any window of a package that is not allowed sends the child back to the kids launcher;
  *  - the notification shade / control center is closed as soon as it opens;
- *  - volume up + volume down held together for 10 seconds opens the parent unlock screen.
+ *  - volume up + volume down held together for 5 seconds opens the parent unlock screen.
  */
 class LockAccessibilityService : AccessibilityService() {
 
