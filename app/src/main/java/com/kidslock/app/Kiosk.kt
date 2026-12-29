@@ -48,8 +48,12 @@ object Kiosk {
         return imeCache
     }
 
-    fun isAllowed(c: Context, pkg: String): Boolean =
-        pkg == c.packageName || pkg in ALWAYS_OK || pkg in Prefs.allowed(c) || pkg in imePackages(c)
+    fun isAllowed(c: Context, pkg: String): Boolean {
+        if (pkg == c.packageName || pkg in ALWAYS_OK || pkg in imePackages(c)) return true
+        // A locked video is exclusive: other apps, including YouTube, stay closed.
+        if (Prefs.lockedVideo(c) != null) return false
+        return pkg in Prefs.allowed(c)
+    }
 
     fun isSystemUi(pkg: String) = pkg in SYSTEM_UI
 
@@ -134,9 +138,10 @@ object Kiosk {
     }
 
     fun bringBack(c: Context) {
+        val screen = if (Prefs.lockedVideo(c) != null) LockedVideoActivity::class.java else LauncherActivity::class.java
         try {
             c.startActivity(
-                Intent(c, LauncherActivity::class.java).addFlags(
+                Intent(c, screen).addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
                 )
             )

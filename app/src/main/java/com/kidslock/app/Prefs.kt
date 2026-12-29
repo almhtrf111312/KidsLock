@@ -13,6 +13,7 @@ object Prefs {
     private const val NAME = "kidslock"
     private const val K_LOCKED = "locked"
     private const val K_ALLOWED = "allowed"
+    private const val K_VIDEO = "locked_video"
     private const val K_SALT = "pw_salt"
     private const val K_HASH = "pw_hash"
     private const val K_BIO = "biometric"
@@ -27,6 +28,15 @@ object Prefs {
     fun isLocked(c: Context) = sp(c).getBoolean(K_LOCKED, false)
     fun setLocked(c: Context, v: Boolean) {
         sp(c).edit().putBoolean(K_LOCKED, v).commit()
+    }
+
+    /** The one YouTube video id the child may watch, or null when the lock is on allowed apps. */
+    fun lockedVideo(c: Context): String? =
+        sp(c).getString(K_VIDEO, null)?.takeIf { it.matches(Regex("^[A-Za-z0-9_-]{11}$")) }
+    fun setLockedVideo(c: Context, id: String?) {
+        val e = sp(c).edit()
+        if (id == null) e.remove(K_VIDEO) else e.putString(K_VIDEO, id)
+        e.commit()
     }
 
     fun allowed(c: Context): Set<String> = sp(c).getStringSet(K_ALLOWED, emptySet())?.toSet() ?: emptySet()
