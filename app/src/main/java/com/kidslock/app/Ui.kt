@@ -37,7 +37,7 @@ fun Context.button(s: CharSequence, onClick: () -> Unit): MaterialButton =
         minHeight = dp(48)
         insetTop = 0
         insetBottom = 0
-        cornerRadius = dp(12)
+        cornerRadius = dp(18)
         setOnClickListener { onClick() }
     }
 
@@ -49,7 +49,7 @@ fun MaterialButton.primary(): MaterialButton = apply {
 fun MaterialButton.quiet(): MaterialButton = apply {
     backgroundTintList = ColorStateList.valueOf(context.kl(R.color.kl_surface))
     setTextColor(context.kl(R.color.kl_primary))
-    strokeColor = ColorStateList.valueOf(context.kl(R.color.kl_outline))
+    strokeColor = ColorStateList.valueOf(context.kl(R.color.kl_primary))
     strokeWidth = context.dp(1)
 }
 
@@ -63,7 +63,7 @@ fun MaterialButton.danger(): MaterialButton = apply {
 /** Dark player bar: light label, no filled block that covers the video. */
 fun Context.barButton(s: CharSequence, onClick: () -> Unit): MaterialButton =
     button(s, onClick).apply {
-        backgroundTintList = ColorStateList.valueOf(0x33FFFFFF)
+        backgroundTintList = ColorStateList.valueOf(context.kl(R.color.kl_primary))
         setTextColor(0xFFFFFFFF.toInt())
         strokeWidth = 0
     }
@@ -76,9 +76,9 @@ fun Context.field(hint: String): EditText =
         setHintTextColor(kl(R.color.kl_muted))
         setPadding(dp(12), dp(12), dp(12), dp(12))
         background = GradientDrawable().apply {
-            cornerRadius = dp(12).toFloat()
+            cornerRadius = dp(14).toFloat()
             setColor(kl(R.color.kl_bg))
-            setStroke(dp(1), kl(R.color.kl_outline))
+            setStroke(dp(1), kl(R.color.kl_primary))
         }
     }
 
@@ -94,11 +94,22 @@ fun Context.hbox(): LinearLayout = LinearLayout(this).apply {
 
 fun Context.section(): LinearLayout = vbox().apply {
     background = GradientDrawable().apply {
-        cornerRadius = dp(16).toFloat()
+        cornerRadius = dp(20).toFloat()
         setColor(kl(R.color.kl_surface))
         setStroke(dp(1), kl(R.color.kl_outline))
     }
-    setPadding(dp(14), dp(12), dp(14), dp(12))
+    elevation = dp(3).toFloat()
+    setPadding(dp(16), dp(14), dp(16), dp(14))
+}
+
+fun Context.header(title: String, subtitle: String): LinearLayout = vbox().apply {
+    background = GradientDrawable().apply {
+        cornerRadius = dp(20).toFloat()
+        setColor(kl(R.color.kl_header))
+    }
+    setPadding(dp(16), dp(16), dp(16), dp(16))
+    addView(text(title, 22f, true).apply { setTextColor(0xFFFFFFFF.toInt()) })
+    addView(text(subtitle, 14f).apply { setTextColor(0xFFD6E8FA.toInt()) })
 }
 
 fun Context.wide(): LinearLayout.LayoutParams =

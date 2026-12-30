@@ -34,7 +34,7 @@ class LockedVideoActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val videoId = Prefs.lockedVideo(this)
+        val videoId = chosenVideo()
         if (!Prefs.isLocked(this) || videoId == null) {
             finish()
             return
@@ -87,6 +87,7 @@ class LockedVideoActivity : AppCompatActivity() {
         bar.addView(barButton("رجوع ١٠ ث") { seekBy(-10) }, weight())
         bar.addView(barButton("تشغيل / إيقاف") { runJs("toggle()") }, weight())
         bar.addView(barButton("تقديم ١٠ ث") { seekBy(10) }, weight())
+        bar.addView(barButton("القائمة") { leaveToList() }, weight())
         val exitHint = text("للخروج: اكبس الصوت فوق وتحت 5 ثواني، بعدين كلمة السر", 13f).apply {
             setTextColor(0xFFEEEEEE.toInt())
             gravity = Gravity.CENTER
@@ -127,14 +128,15 @@ class LockedVideoActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                // Locked: back does nothing.
+                // Back leaves the video and returns to the allowed list. It does not leave the lock.
+                leaveToList()
             }
         })
     }
 
     override fun onResume() {
         super.onResume()
-        val videoId = Prefs.lockedVideo(this)
+        val videoId = chosenVideo()
         if (!Prefs.isLocked(this) || videoId == null) {
             finish()
             return
@@ -168,6 +170,17 @@ class LockedVideoActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun chosenVideo(): String? {
+        val allowed = Prefs.lockedVideos(this)
+        val asked = intent.getStringExtra(EXTRA_ID)
+        return asked?.takeIf { it in allowed } ?: allowed.firstOrNull()
+    }
+
+    private fun leaveToList() {
+        startActivity(Intent(this, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        finish()
+    }
+
     private fun seekBy(seconds: Int) = runJs("seekBy($seconds)")
 
     private fun runJs(js: String) {
@@ -185,6 +198,7 @@ class LockedVideoActivity : AppCompatActivity() {
     private fun weight() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
 
     companion object {
+        const val EXTRA_ID = "video_id"
         /** Third-party origin YouTube accepts for an embedded player. Not youtube.com. */
         const val EMBED_ORIGIN = "https://com.kidslock.app"
     }

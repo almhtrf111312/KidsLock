@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.GridView
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -22,6 +23,8 @@ import java.util.concurrent.Executors
 class LauncherActivity : AppCompatActivity() {
 
     private lateinit var title: TextView
+    private lateinit var videoStrip: HorizontalScrollView
+    private lateinit var videoRow: LinearLayout
     private lateinit var grid: GridView
     private lateinit var warn: TextView
     private lateinit var info: TextView
@@ -36,7 +39,20 @@ class LauncherActivity : AppCompatActivity() {
             setPadding(dp(16), dp(20), dp(16), dp(12))
             setBackgroundColor(kl(R.color.kl_bg))
         }
-        title = text("KidsLock", 22f, true).apply { gravity = Gravity.CENTER }
+        title = text("KidsLock", 22f, true).apply {
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+        }
+        videoRow = hbox().apply { setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        videoStrip = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = true
+            visibility = View.GONE
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(kl(R.color.kl_surface))
+            }
+            addView(videoRow)
+        }
         warn = text("", 14f).apply {
             setTextColor(kl(R.color.kl_danger))
             visibility = View.GONE
@@ -66,7 +82,9 @@ class LauncherActivity : AppCompatActivity() {
             lockDots(0xFF9E9E9E.toInt()),
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         )
-        root.addView(title)
+        root.addView(header("KidsLock", "الروابط والبرامج المسموحة فقط"))
+        root.addView(title.apply { visibility = View.GONE })
+        root.addView(videoStrip, wide())
         root.addView(warn)
         root.addView(parentBtn)
         root.addView(text("للخروج: اكبس الصوت فوق وتحت 5 ثواني، بعدين كلمة السر", 14f).apply {
@@ -88,11 +106,6 @@ class LauncherActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (Prefs.isLocked(this) && Prefs.lockedVideo(this) != null) {
-            startActivity(Intent(this, LockedVideoActivity::class.java))
-            finish()
-            return
-        }
         if (!Prefs.isLocked(this)) {
             showOff()
             // Make sure KidsLock is not left as the home screen, then step aside.
@@ -112,7 +125,19 @@ class LauncherActivity : AppCompatActivity() {
             warn.visibility = View.GONE
             parentBtn.visibility = View.GONE
         }
+        showVideos(Prefs.lockedVideos(this))
         val allowed = Prefs.allowed(this)
+        if (allowed.isEmpty()) {
+            grid.visibility = View.GONE
+            info.text = if (Prefs.lockedVideos(this).isEmpty()) {
+                "ما في روابط ولا برامج. ولي الأمر: اكبس الصوت فوق وتحت 5 ثواني وضيف."
+            } else {
+                "اختار رابط من الشريط فوق."
+            }
+            info.visibility = View.VISIBLE
+            return
+        }
+        grid.visibility = View.VISIBLE
         if (apps.isEmpty()) info.text = "عم حمّل التطبيقات…"
         info.visibility = View.VISIBLE
         io.execute {
@@ -143,12 +168,35 @@ class LauncherActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun showVideos(ids: List<String>) {
+        videoRow.removeAllViews()
+        if (ids.isEmpty()) {
+            videoStrip.visibility = View.GONE
+            return
+        }
+        videoStrip.visibility = View.VISIBLE
+        ids.forEachIndexed { index, id ->
+            videoRow.addView(
+                button("فيديو ${index + 1}") {
+                    startActivity(
+                        Intent(this, LockedVideoActivity::class.java)
+                            .putExtra(LockedVideoActivity.EXTRA_ID, id)
+                    )
+                }.primary(),
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = dp(8)
+                }
+            )
+        }
+    }
+
     private fun showOff() {
         title.text = "KidsLock"
         warn.visibility = View.GONE
         parentBtn.visibility = View.GONE
         info.visibility = View.GONE
         grid.visibility = View.GONE
+        videoStrip.visibility = View.GONE
         offBox.visibility = View.VISIBLE
     }
 
