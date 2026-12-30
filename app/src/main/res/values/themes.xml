@@ -7,9 +7,9 @@
         <item name="android:colorBackground">@color/kl_bg</item>
         <item name="android:textColorPrimary">@color/kl_text</item>
         <item name="android:textColorSecondary">@color/kl_muted</item>
-        <item name="android:statusBarColor">@color/kl_bg</item>
+        <item name="android:statusBarColor">@color/kl_header</item>
         <item name="android:navigationBarColor">@color/kl_bg</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
 

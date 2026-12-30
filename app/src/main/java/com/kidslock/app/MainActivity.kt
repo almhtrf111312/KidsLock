@@ -134,10 +134,13 @@ class MainActivity : AppCompatActivity() {
         if (!parentOk) return
         box.removeAllViews()
         val locked = Prefs.isLocked(this)
-        val status = section()
-        status.addView(text(if (locked) "الحالة: القفل شغّال" else "الحالة: القفل مطفي", 20f, true))
-        status.addView(muted(if (locked) "الهاتف مقفول على اللي اخترته." else "القفل مطفي. جهّز الخيارات وبعدين شغّله."))
-        box.addView(status, sectionGap())
+        box.addView(
+            header(
+                if (locked) "القفل شغّال" else "القفل مطفي",
+                if (locked) "الهاتف مقفول على الروابط والبرامج اللي اخترتها." else "جهّز الروابط والبرامج، وبعدين شغّل القفل."
+            ),
+            sectionGap()
+        )
 
         val apps = section()
         apps.addView(text("1) التطبيقات", 16f, true))
@@ -147,31 +150,30 @@ class MainActivity : AppCompatActivity() {
         box.addView(apps, sectionGap())
 
         val video = section()
-        video.addView(text("قفل على فيديو يوتيوب", 16f, true))
-        val savedVideo = Prefs.lockedVideo(this)
+        video.addView(text("روابط يوتيوب", 16f, true))
+        val savedVideos = Prefs.lockedVideos(this)
         video.addView(muted(
-            if (savedVideo == null) "ما في فيديو مقفول. إذا حطيت رابط، القفل بيفتح هالفيديو لحاله، والطفل ما بيقدر يقلّب لفيديو تاني."
-            else "الفيديو المقفول: $savedVideo"
+            if (savedVideos.isEmpty()) "ما في روابط. إذا ضفت روابط، الطفل بيشوف هدول الروابط بس، وبيقدر ينتقل بيناتهم."
+            else "الروابط المحفوظة: ${savedVideos.size}. الطفل بيقدر يفتح هدول بس."
         ))
         val link = field("رابط فيديو يوتيوب").apply {
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            if (savedVideo != null) setText("https://www.youtube.com/watch?v=$savedVideo")
         }
         video.addView(link, wide())
-        video.addView(button("حفظ الفيديو") {
+        video.addView(button("إضافة الرابط") {
             val id = YoutubeLink.videoId(link.text.toString())
             if (id == null) {
                 Toast.makeText(this, "هاد مو رابط فيديو يوتيوب", Toast.LENGTH_LONG).show()
             } else {
-                Prefs.setLockedVideo(this, id)
-                Toast.makeText(this, "انحفظ. وقت تشغيل القفل بينفتح هالفيديو بس.", Toast.LENGTH_LONG).show()
+                Prefs.addLockedVideo(this, id)
+                Toast.makeText(this, "انضاف. الطفل بيقدر يفتح هالرابط وقت القفل.", Toast.LENGTH_LONG).show()
                 render()
             }
-        }.quiet(), wide())
-        if (savedVideo != null) {
-            video.addView(button("شيل قفل الفيديو") {
-                Prefs.setLockedVideo(this, null)
+        }.primary(), wide())
+        savedVideos.forEachIndexed { index, id ->
+            video.addView(button("شيل الرابط ${index + 1}") {
+                Prefs.removeLockedVideo(this, id)
                 render()
             }.quiet(), wide())
         }
@@ -327,7 +329,7 @@ class MainActivity : AppCompatActivity() {
         val weak = ArrayList<String>()
         if (!Settings.canDrawOverlays(this)) weak.add("الظهور فوق التطبيقات")
         if (!Kiosk.hasUsageAccess(this)) weak.add("بيانات الاستخدام")
-        if (Prefs.lockedVideo(this) == null && Prefs.allowed(this).isEmpty()) weak.add("ما اخترت ولا تطبيق ولا فيديو")
+        if (Prefs.lockedVideos(this).isEmpty() && Prefs.allowed(this).isEmpty()) weak.add("ما اخترت ولا تطبيق ولا رابط")
         val extra = if (weak.isEmpty()) "" else "\n\nناقص: " + weak.joinToString("، ") + "."
         AlertDialog.Builder(this)
             .setTitle("قبل تشغيل القفل")
@@ -341,8 +343,7 @@ class MainActivity : AppCompatActivity() {
         Kiosk.setHomeEnabled(this, false)
         Prefs.setLocked(this, true)
         Kiosk.startWatcher(this)
-        val screen = if (Prefs.lockedVideo(this) != null) LockedVideoActivity::class.java else LauncherActivity::class.java
-        startActivity(Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        startActivity(Intent(this, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         parentOk = false
         finish()
     }

@@ -14,6 +14,7 @@ object Prefs {
     private const val K_LOCKED = "locked"
     private const val K_ALLOWED = "allowed"
     private const val K_VIDEO = "locked_video"
+    private const val K_VIDEOS = "locked_videos"
     private const val K_SALT = "pw_salt"
     private const val K_HASH = "pw_hash"
     private const val K_BIO = "biometric"
@@ -30,12 +31,27 @@ object Prefs {
         sp(c).edit().putBoolean(K_LOCKED, v).commit()
     }
 
-    /** The one YouTube video id the child may watch, or null when the lock is on allowed apps. */
-    fun lockedVideo(c: Context): String? =
-        sp(c).getString(K_VIDEO, null)?.takeIf { it.matches(Regex("^[A-Za-z0-9_-]{11}$")) }
-    fun setLockedVideo(c: Context, id: String?) {
-        val e = sp(c).edit()
-        if (id == null) e.remove(K_VIDEO) else e.putString(K_VIDEO, id)
+    private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+
+    /** YouTube videos the child may watch. The old single-video key is still read once. */
+    fun lockedVideos(c: Context): List<String> {
+        val saved = sp(c).getString(K_VIDEOS, null)
+        val list = saved?.split(',')?.map { it.trim() }?.filter { VIDEO_ID.matches(it) }?.distinct().orEmpty()
+        if (list.isNotEmpty()) return list
+        val old = sp(c).getString(K_VIDEO, null)?.takeIf { VIDEO_ID.matches(it) }
+        return listOfNotNull(old)
+    }
+
+    fun addLockedVideo(c: Context, id: String) {
+        if (!VIDEO_ID.matches(id)) return
+        val next = (lockedVideos(c) + id).distinct()
+        sp(c).edit().putString(K_VIDEOS, next.joinToString(",")).remove(K_VIDEO).commit()
+    }
+
+    fun removeLockedVideo(c: Context, id: String) {
+        val next = lockedVideos(c).filter { it != id }
+        val e = sp(c).edit().remove(K_VIDEO)
+        if (next.isEmpty()) e.remove(K_VIDEOS) else e.putString(K_VIDEOS, next.joinToString(","))
         e.commit()
     }
 

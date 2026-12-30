@@ -50,8 +50,7 @@ object Kiosk {
 
     fun isAllowed(c: Context, pkg: String): Boolean {
         if (pkg == c.packageName || pkg in ALWAYS_OK || pkg in imePackages(c)) return true
-        // A locked video is exclusive: other apps, including YouTube, stay closed.
-        if (Prefs.lockedVideo(c) != null) return false
+        // Videos play inside KidsLock. Other apps open only if the parent allowed them.
         return pkg in Prefs.allowed(c)
     }
 
@@ -138,7 +137,7 @@ object Kiosk {
     }
 
     fun bringBack(c: Context) {
-        val screen = if (Prefs.lockedVideo(c) != null) LockedVideoActivity::class.java else LauncherActivity::class.java
+        val screen = LauncherActivity::class.java
         try {
             c.startActivity(
                 Intent(c, screen).addFlags(
