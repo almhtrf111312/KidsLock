@@ -134,6 +134,16 @@ class LockedVideoActivity : AppCompatActivity() {
         })
     }
 
+    override fun onStart() {
+        super.onStart()
+        Kiosk.kidsVisible = true
+    }
+
+    override fun onStop() {
+        Kiosk.kidsVisible = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         val videoId = chosenVideo()
@@ -149,6 +159,11 @@ class LockedVideoActivity : AppCompatActivity() {
         parentBtn?.visibility =
             if (!Kiosk.accessibilityEnabled(this) || !LockAccessibilityService.connected) View.VISIBLE else View.GONE
         web?.onResume()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        Kiosk.holdLock(this)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -171,7 +186,8 @@ class LockedVideoActivity : AppCompatActivity() {
     }
 
     private fun chosenVideo(): String? {
-        val allowed = Prefs.lockedVideos(this)
+        if (Prefs.lockMode(this) == Prefs.MODE_APP) return null
+        val allowed = Prefs.lockedVideoIds(this)
         val asked = intent.getStringExtra(EXTRA_ID)
         return asked?.takeIf { it in allowed } ?: allowed.firstOrNull()
     }

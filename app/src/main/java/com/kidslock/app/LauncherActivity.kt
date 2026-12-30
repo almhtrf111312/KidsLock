@@ -82,7 +82,7 @@ class LauncherActivity : AppCompatActivity() {
             lockDots(0xFF9E9E9E.toInt()),
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         )
-        root.addView(header("KidsLock", "الروابط والبرامج المسموحة فقط"))
+        root.addView(header("KidsLock", "الروابط المحفوظة فقط"))
         root.addView(title.apply { visibility = View.GONE })
         root.addView(videoStrip, wide())
         root.addView(warn)
@@ -104,6 +104,16 @@ class LauncherActivity : AppCompatActivity() {
         })
     }
 
+    override fun onStart() {
+        super.onStart()
+        Kiosk.kidsVisible = true
+    }
+
+    override fun onStop() {
+        Kiosk.kidsVisible = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         if (!Prefs.isLocked(this)) {
@@ -113,8 +123,14 @@ class LauncherActivity : AppCompatActivity() {
             goNormalHome()
             return
         }
+        // App lock stays inside the one chosen app. This list is not a way to change it.
+        if (Prefs.lockMode(this) == Prefs.MODE_APP) {
+            Kiosk.bringBack(this)
+            finish()
+            return
+        }
         offBox.visibility = View.GONE
-        grid.visibility = View.VISIBLE
+        grid.visibility = View.GONE
         title.text = "🔒 KidsLock"
         Kiosk.startWatcher(this)
         if (!Kiosk.accessibilityEnabled(this) || !LockAccessibilityService.connected) {
@@ -126,35 +142,19 @@ class LauncherActivity : AppCompatActivity() {
             parentBtn.visibility = View.GONE
         }
         showVideos(Prefs.lockedVideos(this))
-        val allowed = Prefs.allowed(this)
-        if (allowed.isEmpty()) {
-            grid.visibility = View.GONE
-            info.text = if (Prefs.lockedVideos(this).isEmpty()) {
-                "ما في روابط ولا برامج. ولي الأمر: اكبس الصوت فوق وتحت 5 ثواني وضيف."
-            } else {
-                "اختار رابط من الشريط فوق."
-            }
-            info.visibility = View.VISIBLE
-            return
+        grid.visibility = View.GONE
+        info.text = if (Prefs.lockedVideos(this).isEmpty()) {
+            "ما في روابط. ولي الأمر: اكبس الصوت فوق وتحت 5 ثواني وضيف."
+        } else {
+            "اختار رابط من الشريط فوق. البرامج مسكّرة بهالقفل."
         }
-        grid.visibility = View.VISIBLE
-        if (apps.isEmpty()) info.text = "عم حمّل التطبيقات…"
         info.visibility = View.VISIBLE
-        io.execute {
-            val list = try { AppIcons.load(this, allowed) } catch (_: Exception) { emptyList() }
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                apps = list
-                grid.adapter = Adapter(list)
-                if (list.isEmpty()) {
-                    info.text = "ما في تطبيقات مسموحة. ولي الأمر: اكبس الصوت فوق وتحت 5 ثواني وضيف تطبيقات."
-                    info.visibility = View.VISIBLE
-                    parentBtn.visibility = View.VISIBLE
-                } else {
-                    info.visibility = View.GONE
-                }
-            }
-        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Home, recents, or a swipe away must not leave the lock.
+        Kiosk.holdLock(this)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -168,19 +168,19 @@ class LauncherActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun showVideos(ids: List<String>) {
+    private fun showVideos(ids: List<LockedVideo>) {
         videoRow.removeAllViews()
         if (ids.isEmpty()) {
             videoStrip.visibility = View.GONE
             return
         }
         videoStrip.visibility = View.VISIBLE
-        ids.forEachIndexed { index, id ->
+        ids.forEach { item ->
             videoRow.addView(
-                button("فيديو ${index + 1}") {
+                button(item.name) {
                     startActivity(
                         Intent(this, LockedVideoActivity::class.java)
-                            .putExtra(LockedVideoActivity.EXTRA_ID, id)
+                            .putExtra(LockedVideoActivity.EXTRA_ID, item.id)
                     )
                 }.primary(),
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
