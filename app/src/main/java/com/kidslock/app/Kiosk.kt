@@ -53,9 +53,26 @@ object Kiosk {
     fun isAllowed(c: Context, pkg: String): Boolean {
         if (pkg == c.packageName || pkg in ALWAYS_OK || pkg in imePackages(c)) return true
         // Links lock: only KidsLock. App lock: only the one chosen app.
-        if (Prefs.lockMode(c) == Prefs.MODE_APP) return pkg == Prefs.lockedApp(c)
-        if (Prefs.lockMode(c) == Prefs.MODE_LINKS) return false
-        return pkg in Prefs.allowed(c) || pkg == Prefs.lockedApp(c)
+        // Allowed-apps lock: the apps the parent ticked.
+        return when (Prefs.lockMode(c)) {
+            Prefs.MODE_APP -> pkg == Prefs.lockedApp(c)
+            Prefs.MODE_LINKS -> false
+            Prefs.MODE_ALLOWED -> pkg in Prefs.allowed(c)
+            else -> pkg in Prefs.allowed(c) || pkg == Prefs.lockedApp(c)
+        }
+    }
+
+    /** True when a lock timer was set and its time has passed. */
+    fun lockExpired(c: Context): Boolean {
+        val until = Prefs.lockUntil(c)
+        return Prefs.isLocked(c) && until > 0L && System.currentTimeMillis() >= until
+    }
+
+    /** Ends a lock whose timer ran out. Returns true when it just ended the lock. */
+    fun checkExpiry(c: Context): Boolean {
+        if (!lockExpired(c)) return false
+        stopLock(c)
+        return true
     }
 
     fun isSystemUi(pkg: String) = pkg in SYSTEM_UI

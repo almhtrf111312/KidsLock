@@ -20,6 +20,8 @@ object Prefs {
     private const val K_PIN = "pw_pin"
     const val MODE_LINKS = "links"
     const val MODE_APP = "app"
+    const val MODE_ALLOWED = "allowed"
+    private const val K_UNTIL = "lock_until"
     private const val K_SALT = "pw_salt"
     private const val K_HASH = "pw_hash"
     private const val K_BIO = "biometric"
@@ -33,7 +35,15 @@ object Prefs {
 
     fun isLocked(c: Context) = sp(c).getBoolean(K_LOCKED, false)
     fun setLocked(c: Context, v: Boolean) {
-        sp(c).edit().putBoolean(K_LOCKED, v).commit()
+        val e = sp(c).edit().putBoolean(K_LOCKED, v)
+        if (!v) e.remove(K_UNTIL)
+        e.commit()
+    }
+
+    /** Time the lock ends on its own, in millis since epoch. 0 = no timer. */
+    fun lockUntil(c: Context): Long = sp(c).getLong(K_UNTIL, 0L)
+    fun setLockUntil(c: Context, at: Long) {
+        sp(c).edit().putLong(K_UNTIL, at.coerceAtLeast(0L)).commit()
     }
 
     /** YouTube videos the child may watch, each with the name the parent typed. */
@@ -62,19 +72,17 @@ object Prefs {
         sp(c).edit().putString(K_MODE, mode).commit()
     }
 
-    /** The one app chosen for an app lock. An older multi-app list still yields its first app. */
-    fun lockedApp(c: Context): String? {
-        val saved = sp(c).getString(K_APP, null)?.takeIf { it.isNotBlank() }
-        if (saved != null) return saved
-        return allowed(c).firstOrNull()
-    }
+    /** The one app chosen for an app lock. */
+    fun lockedApp(c: Context): String? =
+        sp(c).getString(K_APP, null)?.takeIf { it.isNotBlank() }
 
     fun setLockedApp(c: Context, pkg: String?) {
         val e = sp(c).edit()
         if (pkg.isNullOrBlank()) e.remove(K_APP) else e.putString(K_APP, pkg)
-        e.remove(K_ALLOWED).commit()
+        e.commit()
     }
 
+    /** Apps the child may open in the allowed-apps mode. */
     fun allowed(c: Context): Set<String> = sp(c).getStringSet(K_ALLOWED, emptySet())?.toSet() ?: emptySet()
     fun setAllowed(c: Context, v: Set<String>) {
         sp(c).edit().putStringSet(K_ALLOWED, HashSet(v)).commit()
