@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -12,12 +11,14 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import java.util.concurrent.Executors
 
-/** Parent picks which apps the child may open. Saved on every tick. */
+/** Parent picks the one app the child stays inside. A second tap on the same app clears it. */
 class AppsActivity : AppCompatActivity() {
 
     private val io = Executors.newSingleThreadExecutor()
-    private val chosen = HashSet<String>()
+    private var chosen: String? = null
     private var list: List<AppEntry> = emptyList()
+    private lateinit var status: TextView
+    private lateinit var adapter: Adapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,17 +26,19 @@ class AppsActivity : AppCompatActivity() {
             finish()
             return
         }
-        chosen.addAll(Prefs.allowed(this))
+        chosen = Prefs.lockedApp(this)
         val root = vbox().apply {
             setPadding(dp(16), dp(12), dp(16), dp(12))
             setBackgroundColor(kl(R.color.kl_bg))
         }
-        val status = muted("عم حمّل التطبيقات…")
+        status = muted("عم حمّل التطبيقات…")
         val lv = ListView(this).apply {
             divider = null
             setBackgroundColor(kl(R.color.kl_surface))
         }
-        root.addView(status)
+        adapter = Adapter()
+        root.addView(header("برنامج واحد", "الطفل بيضل جوّا هالبرنامج، وما بيقدر يرجع يغيّره."))
+        root.addView(status, wide())
         root.addView(lv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
         setContentView(root)
 
@@ -44,8 +47,8 @@ class AppsActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 list = apps
-                status.text = "علّم التطبيقات اللي بيقدر الطفل يفتحها"
-                lv.adapter = Adapter()
+                paintStatus()
+                lv.adapter = adapter
             }
         }
     }
@@ -55,9 +58,10 @@ class AppsActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun toggle(pkg: String, on: Boolean) {
-        if (on) chosen.add(pkg) else chosen.remove(pkg)
-        Prefs.setAllowed(this, chosen)
+    private fun paintStatus() {
+        val name = list.firstOrNull { it.pkg == chosen }?.label
+        status.text = if (name == null) "ما في برنامج مختار. اكبس برنامج واحد."
+        else "البرنامج المختار: $name. كبسة تانية على نفس البرنامج بتشيله."
     }
 
     private inner class Adapter : BaseAdapter() {
@@ -74,7 +78,10 @@ class AppsActivity : AppCompatActivity() {
                     setTextColor(kl(R.color.kl_text))
                     setPadding(dp(12), 0, dp(12), 0)
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                addView(CheckBox(context).apply { isClickable = false; isFocusable = false })
+                addView(TextView(context).apply {
+                    textSize = 14f
+                    setTextColor(kl(R.color.kl_primary))
+                })
             }
             val e = list[position]
             (row.getChildAt(0) as ImageView).setImageDrawable(e.icon)
@@ -82,12 +89,12 @@ class AppsActivity : AppCompatActivity() {
                 text = e.label
                 setTextColor(kl(R.color.kl_text))
             }
-            val cb = row.getChildAt(2) as CheckBox
-            cb.isChecked = e.pkg in chosen
+            (row.getChildAt(2) as TextView).text = if (e.pkg == chosen) "مختار" else ""
             row.setOnClickListener {
-                val now = e.pkg !in chosen
-                toggle(e.pkg, now)
-                cb.isChecked = now
+                chosen = if (chosen == e.pkg) null else e.pkg
+                Prefs.setLockedApp(this@AppsActivity, chosen)
+                paintStatus()
+                notifyDataSetChanged()
             }
             return row
         }

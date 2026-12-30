@@ -33,6 +33,8 @@ object Kiosk {
 
     @Volatile private var imeCache: Set<String> = emptySet()
     @Volatile private var imeCacheAt = 0L
+    /** True while the kids list or the locked video is on screen. */
+    @Volatile var kidsVisible = false
 
     private fun imePackages(c: Context): Set<String> {
         val now = System.currentTimeMillis()
@@ -50,8 +52,10 @@ object Kiosk {
 
     fun isAllowed(c: Context, pkg: String): Boolean {
         if (pkg == c.packageName || pkg in ALWAYS_OK || pkg in imePackages(c)) return true
-        // Videos play inside KidsLock. Other apps open only if the parent allowed them.
-        return pkg in Prefs.allowed(c)
+        // Links lock: only KidsLock. App lock: only the one chosen app.
+        if (Prefs.lockMode(c) == Prefs.MODE_APP) return pkg == Prefs.lockedApp(c)
+        if (Prefs.lockMode(c) == Prefs.MODE_LINKS) return false
+        return pkg in Prefs.allowed(c) || pkg == Prefs.lockedApp(c)
     }
 
     fun isSystemUi(pkg: String) = pkg in SYSTEM_UI
@@ -136,11 +140,31 @@ object Kiosk {
         }
     }
 
+    /** If the lock is still on, and the password screen is not open, put the child back inside the lock. */
+    fun holdLock(c: Context) {
+        if (!Prefs.isLocked(c) || UnlockActivity.visible) return
+        val app = c.applicationContext
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (!Prefs.isLocked(app) || UnlockActivity.visible || kidsVisible) return@postDelayed
+            bringBack(app)
+        }, 400)
+    }
+
     fun bringBack(c: Context) {
-        val screen = LauncherActivity::class.java
+        if (Prefs.lockMode(c) == Prefs.MODE_APP) {
+            val pkg = Prefs.lockedApp(c)
+            val launch = pkg?.let { c.packageManager.getLaunchIntentForPackage(it) }
+            if (launch != null) {
+                try {
+                    c.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    return
+                } catch (_: Exception) {
+                }
+            }
+        }
         try {
             c.startActivity(
-                Intent(c, screen).addFlags(
+                Intent(c, LauncherActivity::class.java).addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
                 )
             )

@@ -10,9 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
-import android.text.InputType
 import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
@@ -54,6 +52,12 @@ class MainActivity : AppCompatActivity() {
             addView(box)
         })
         parentOk = false
+        // While locked, opening the app icon must not leave the lock. The parent exits with the volume hold.
+        if (Prefs.isLocked(this)) {
+            Kiosk.holdLock(this)
+            finish()
+            return
+        }
         if (!Prefs.hasPassword(this)) askNewPassword(first = true) else askParent()
     }
 
@@ -92,59 +96,70 @@ class MainActivity : AppCompatActivity() {
     // ---------- password ----------
 
     private fun askNewPassword(first: Boolean) {
-        val wrap = vbox().apply { setPadding(dp(20), dp(8), dp(20), 0) }
-        val a = field("كلمة السر (4 خانات أو أكتر)").apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        val b = field("أعد كتابة كلمة السر").apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        wrap.addView(a, wide())
-        wrap.addView(b, wide())
-        val d = AlertDialog.Builder(this)
-            .setTitle(if (first) "حط كلمة سر ولي الأمر" else "كلمة سر جديدة")
-            .setView(wrap)
-            .setCancelable(false)
-            .setPositiveButton("حفظ", null)
-            .setNegativeButton("إلغاء") { _, _ -> if (first) finish() }
-            .create()
-        d.setOnShowListener {
-            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val p1 = a.text.toString()
-                val p2 = b.text.toString()
-                when {
-                    p1.length < 4 -> Toast.makeText(this, "كلمة السر قصيرة", Toast.LENGTH_SHORT).show()
-                    p1 != p2 -> Toast.makeText(this, "الكلمتين مو متطابقين", Toast.LENGTH_SHORT).show()
-                    else -> {
-                        Prefs.setPassword(this, p1.toCharArray())
-                        Toast.makeText(this, "انحفظت. لا تنساها.", Toast.LENGTH_LONG).show()
-                        d.dismiss()
-                        parentOk = true
-                        render()
-                    }
+        var pending: CharArray? = null
+        lateinit var panel: PinPad
+        panel = PinPad(
+            context = this,
+            title = if (first) "حط كلمة سر ولي الأمر" else "كلمة سر جديدة",
+            subtitle = "أرقام بس، من 4 لـ 8. اللوحة قريبة للإيد.",
+            confirmLabel = "متابعة",
+            showBack = true,
+            onBack = {
+                pending?.fill('\u0000')
+                if (first) finish() else render()
+            },
+            onConfirm = { chars ->
+                val firstPin = pending
+                if (firstPin == null) {
+                    pending = chars.copyOf()
+                    panel.clear()
+                    panel.message.text = "أعد كتابة نفس الأرقام، وبعدين حفظ"
+                } else if (!firstPin.contentEquals(chars)) {
+                    firstPin.fill('\u0000')
+                    pending = null
+                    panel.clear()
+                    panel.message.text = "الرقمين مو متطابقين. ابدأ من الأول."
+                } else {
+                    Prefs.setPassword(this, chars)
+                    firstPin.fill('\u0000')
+                    pending = null
+                    Toast.makeText(this, "انحفظت. لا تنساها.", Toast.LENGTH_LONG).show()
+                    parentOk = true
+                    render()
                 }
-            }
-        }
-        d.show()
+            },
+        )
+        setContentView(panel.root)
     }
 
     // ---------- panel ----------
 
     private fun render() {
         if (!parentOk) return
+        if (box.parent == null) {
+            setContentView(ScrollView(this).apply {
+                setBackgroundColor(kl(R.color.kl_bg))
+                addView(box)
+            })
+        }
         box.removeAllViews()
         val locked = Prefs.isLocked(this)
         box.addView(
             header(
                 if (locked) "القفل شغّال" else "القفل مطفي",
-                if (locked) "الهاتف مقفول على الروابط والبرامج اللي اخترتها." else "جهّز الروابط والبرامج، وبعدين شغّل القفل."
+                if (locked) "القفل شغّال. الخروج بكبس الصوت فوق وتحت." else "جهّز الروابط أو برنامج واحد، وبعدين شغّل القفل."
             ),
             sectionGap()
         )
 
         val apps = section()
-        apps.addView(text("1) التطبيقات", 16f, true))
-        apps.addView(button("اختيار التطبيقات المسموحة (${Prefs.allowed(this).size})") {
+        apps.addView(text("1) برنامج واحد", 16f, true))
+        val chosenApp = Prefs.lockedApp(this)
+        apps.addView(muted(
+            if (chosenApp == null) "ما في برنامج مختار. إذا قفلت على برنامج، الطفل بيضل فيه وما بيرجع يغيّره."
+            else "البرنامج المختار جاهز. القفل على البرنامج ما بيفتح قائمة البرامج."
+        ))
+        apps.addView(button(if (chosenApp == null) "اختيار برنامج واحد" else "تغيير البرنامج") {
             startActivity(Intent(this, AppsActivity::class.java))
         }.quiet(), wide())
         box.addView(apps, sectionGap())
@@ -153,29 +168,36 @@ class MainActivity : AppCompatActivity() {
         video.addView(text("روابط يوتيوب", 16f, true))
         val savedVideos = Prefs.lockedVideos(this)
         video.addView(muted(
-            if (savedVideos.isEmpty()) "ما في روابط. إذا ضفت روابط، الطفل بيشوف هدول الروابط بس، وبيقدر ينتقل بيناتهم."
-            else "الروابط المحفوظة: ${savedVideos.size}. الطفل بيقدر يفتح هدول بس."
+            if (savedVideos.isEmpty()) "ما في روابط. إذا قفلت على الروابط، الطفل بيشوف هدول الروابط بس، بلا برامج."
+            else "الروابط المحفوظة: ${savedVideos.size}. جنب كل رابط اسمه وزر حذف الرابط."
         ))
+        val name = field("اسم الرابط")
+        name.setSingleLine()
         val link = field("رابط فيديو يوتيوب").apply {
             setSingleLine()
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
+        video.addView(name, wide())
         video.addView(link, wide())
         video.addView(button("إضافة الرابط") {
             val id = YoutubeLink.videoId(link.text.toString())
             if (id == null) {
                 Toast.makeText(this, "هاد مو رابط فيديو يوتيوب", Toast.LENGTH_LONG).show()
             } else {
-                Prefs.addLockedVideo(this, id)
-                Toast.makeText(this, "انضاف. الطفل بيقدر يفتح هالرابط وقت القفل.", Toast.LENGTH_LONG).show()
+                Prefs.addLockedVideo(this, id, name.text.toString())
+                Toast.makeText(this, "انضاف. الطفل بيشوف اسم الرابط.", Toast.LENGTH_LONG).show()
                 render()
             }
         }.primary(), wide())
-        savedVideos.forEachIndexed { index, id ->
-            video.addView(button("شيل الرابط ${index + 1}") {
-                Prefs.removeLockedVideo(this, id)
+        savedVideos.forEach { item ->
+            val row = section()
+            row.addView(text(item.name, 16f, true))
+            row.addView(muted(item.id))
+            row.addView(button("حذف الرابط") {
+                Prefs.removeLockedVideo(this, item.id)
                 render()
-            }.quiet(), wide())
+            }.danger(), wide())
+            video.addView(row, wide())
         }
         box.addView(video, sectionGap())
 
@@ -213,10 +235,10 @@ class MainActivity : AppCompatActivity() {
             perms.addView(muted("إذا الهاتف قال \"إعداد مقيّد\": افتح معلومات التطبيق، اكبس النقاط التلاتة فوق، واختار \"السماح بالإعدادات المقيّدة\"، وبعدين ارجع شغّل الخدمة."))
             perms.addView(button("فتح معلومات التطبيق") { openAppDetails() }.quiet(), wide())
         }
-        permRow(perms, "الظهور فوق التطبيقات (حماية إضافية)", Settings.canDrawOverlays(this)) {
+        permRow(perms, "الظهور فوق التطبيقات (ضروري)", Settings.canDrawOverlays(this)) {
             open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
-        permRow(perms, "الوصول لبيانات الاستخدام (حماية إضافية)", Kiosk.hasUsageAccess(this)) {
+        permRow(perms, "الوصول لبيانات الاستخدام (ضروري)", Kiosk.hasUsageAccess(this)) {
             open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
         permRow(perms, "بلا قيود على البطارية", Kiosk.ignoresBattery(this)) {
@@ -317,7 +339,10 @@ class MainActivity : AppCompatActivity() {
     private fun startLock() {
         val missing = ArrayList<String>()
         if (!Prefs.hasPassword(this)) missing.add("كلمة سر ولي الأمر")
+        if (!Prefs.passwordIsPin(this)) missing.add("كلمة سر جديدة من لوحة الأرقام")
         if (!Kiosk.accessibilityEnabled(this)) missing.add("خدمة إمكانية الوصول")
+        if (!Settings.canDrawOverlays(this)) missing.add("الظهور فوق التطبيقات")
+        if (!Kiosk.hasUsageAccess(this)) missing.add("بيانات الاستخدام")
         if (missing.isNotEmpty()) {
             AlertDialog.Builder(this)
                 .setTitle("ناقص شي ضروري")
@@ -326,24 +351,32 @@ class MainActivity : AppCompatActivity() {
                 .show()
             return
         }
-        val weak = ArrayList<String>()
-        if (!Settings.canDrawOverlays(this)) weak.add("الظهور فوق التطبيقات")
-        if (!Kiosk.hasUsageAccess(this)) weak.add("بيانات الاستخدام")
-        if (Prefs.lockedVideos(this).isEmpty() && Prefs.allowed(this).isEmpty()) weak.add("ما اخترت ولا تطبيق ولا رابط")
-        val extra = if (weak.isEmpty()) "" else "\n\nناقص: " + weak.joinToString("، ") + "."
-        AlertDialog.Builder(this)
+        val videos = Prefs.lockedVideos(this)
+        val app = Prefs.lockedApp(this)
+        if (videos.isEmpty() && app == null) {
+            AlertDialog.Builder(this)
+                .setTitle("ناقص شي ضروري")
+                .setMessage("ضيف روابط، أو اختار برنامج واحد.")
+                .setPositiveButton("تمام", null)
+                .show()
+            return
+        }
+        val hint = "طريقة الخروج: اكبس زر الصوت فوق وزر الصوت تحت مع بعض، وضل كابس 5 ثواني. بعدها بتطلع كلمة السر. إذا ما انكتبت كلمة السر، القفل بيضل شغّال."
+        val dialog = AlertDialog.Builder(this)
             .setTitle("قبل تشغيل القفل")
-            .setMessage("طريقة الخروج: اكبس زر الصوت فوق وزر الصوت تحت مع بعض، وضل كابس 5 ثواني. بعدها بتطلع كلمة السر. إذا ما انكتبت كلمة السر، القفل بيضل شغّال." + extra)
-            .setPositiveButton("تشغيل القفل") { _, _ -> doStart() }
+            .setMessage(hint)
             .setNegativeButton("إلغاء", null)
-            .show()
+        if (videos.isNotEmpty()) dialog.setPositiveButton("قفل على الروابط") { _, _ -> doStart(Prefs.MODE_LINKS) }
+        if (app != null) dialog.setNeutralButton("قفل على البرنامج") { _, _ -> doStart(Prefs.MODE_APP) }
+        dialog.show()
     }
 
-    private fun doStart() {
+    private fun doStart(mode: String) {
         Kiosk.setHomeEnabled(this, false)
+        Prefs.setLockMode(this, mode)
         Prefs.setLocked(this, true)
         Kiosk.startWatcher(this)
-        startActivity(Intent(this, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Kiosk.bringBack(this)
         parentOk = false
         finish()
     }
