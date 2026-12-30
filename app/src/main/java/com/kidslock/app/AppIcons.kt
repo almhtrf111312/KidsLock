@@ -28,4 +28,14 @@ object AppIcons {
         out.sortBy { it.label.lowercase() }
         return out
     }
+
+    /** The readable name of a package, or null when it is not installed any more. */
+    fun labelOf(c: Context, pkg: String): String? = try {
+        val pm = c.packageManager
+        @Suppress("DEPRECATION")
+        val info = pm.getApplicationInfo(pkg, 0)
+        pm.getApplicationLabel(info).toString()
+    } catch (_: Exception) {
+        null
+    }
 }

@@ -1,11 +1,12 @@
 package com.kidslock.app
 
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.google.android.material.button.MaterialButton
 
 /**
  * Parent password panel: a full screen with spaced number keys near the hand.
@@ -15,7 +16,7 @@ class PinPad(
     private val context: Context,
     title: String,
     subtitle: String,
-    confirmLabel: String,
+    private val confirmLabel: String,
     showBack: Boolean,
     onBack: () -> Unit,
     private val onConfirm: (CharArray) -> Unit,
@@ -27,15 +28,15 @@ class PinPad(
     val root: LinearLayout
 
     init {
-        dots = context.text("○  ○  ○  ○", 28f, true).apply {
+        dots = context.text("○  ○  ○  ○", 22f, true).apply {
             gravity = Gravity.CENTER
             setTextColor(context.kl(R.color.kl_primary))
-            setPadding(0, context.dp(8), 0, context.dp(8))
+            setPadding(0, context.dp(10), 0, context.dp(6))
         }
         message = context.muted("").apply { gravity = Gravity.CENTER }
         val keys = context.vbox().apply {
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(context.dp(8), context.dp(8), context.dp(8), context.dp(12))
+            setPadding(context.dp(2), context.dp(4), context.dp(2), context.dp(8))
         }
         val rows = listOf(
             listOf("1", "2", "3"),
@@ -46,11 +47,11 @@ class PinPad(
         for (row in rows) {
             val line = context.hbox().apply { gravity = Gravity.CENTER }
             for (label in row) {
-                line.addView(key(label), LinearLayout.LayoutParams(0, context.dp(72), 1f).apply {
-                    marginStart = context.dp(10)
-                    marginEnd = context.dp(10)
-                    topMargin = context.dp(10)
-                    bottomMargin = context.dp(10)
+                line.addView(key(label), LinearLayout.LayoutParams(0, context.dp(64), 1f).apply {
+                    marginStart = context.dp(6)
+                    marginEnd = context.dp(6)
+                    topMargin = context.dp(5)
+                    bottomMargin = context.dp(5)
                 })
             }
             keys.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -73,24 +74,27 @@ class PinPad(
         paintDots()
     }
 
-    private fun key(label: String): TextView =
-        TextView(context).apply {
-            text = label
-            textSize = if (label.length == 1) 26f else 16f
-            gravity = Gravity.CENTER
-            setTextColor(context.kl(if (label == "فتح" || label == "حفظ" || label == "متابعة") R.color.kl_on_primary else R.color.kl_primary))
-            background = GradientDrawable().apply {
-                cornerRadius = context.dp(22).toFloat()
-                setColor(context.kl(if (label == "فتح" || label == "حفظ" || label == "متابعة") R.color.kl_primary else R.color.kl_surface))
-                setStroke(context.dp(1), context.kl(R.color.kl_primary))
-            }
-            setOnClickListener { tap(label) }
+    private fun key(label: String): MaterialButton {
+        val confirm = label == confirmLabel
+        val b = context.button(label) { tap(label) }.apply {
+            cornerRadius = context.dp(20)
+            textSize = if (label.length == 1) 24f else 15f
+            minHeight = context.dp(64)
+            setPadding(context.dp(4), 0, context.dp(4), 0)
         }
+        return if (confirm) {
+            b.primary()
+        } else {
+            b.quiet().apply {
+                backgroundTintList = ColorStateList.valueOf(context.kl(R.color.kl_surface))
+            }
+        }
+    }
 
     private fun tap(label: String) {
         when (label) {
             "حذف" -> if (digits.isNotEmpty()) digits.deleteCharAt(digits.length - 1)
-            "فتح", "حفظ", "متابعة" -> {
+            confirmLabel -> {
                 if (digits.length < 4) {
                     message.text = "كلمة السر 4 أرقام أو أكتر"
                     return
@@ -106,7 +110,7 @@ class PinPad(
     }
 
     private fun paintDots() {
-        val shown = if (digits.isEmpty()) 4 else digits.length
-        dots.text = (1..shown).joinToString("  ") { if (it <= digits.length) "●" else "○" }
+        val slots = maxOf(4, digits.length)
+        dots.text = (1..slots).joinToString("  ") { if (it <= digits.length) "●" else "○" }
     }
 }

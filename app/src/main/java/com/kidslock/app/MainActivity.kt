@@ -5,12 +5,14 @@ import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
 import android.widget.CheckBox
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
@@ -52,6 +54,8 @@ class MainActivity : AppCompatActivity() {
             addView(box)
         })
         parentOk = false
+        // A finished timer ends the lock before we check it.
+        Kiosk.checkExpiry(this)
         // While locked, opening the app icon must not leave the lock. The parent exits with the volume hold.
         if (Prefs.isLocked(this)) {
             Kiosk.holdLock(this)
@@ -144,32 +148,29 @@ class MainActivity : AppCompatActivity() {
         }
         box.removeAllViews()
         val locked = Prefs.isLocked(this)
+        val until = Prefs.lockUntil(this)
+        val badge = when {
+            !locked -> null
+            until > 0L -> "⏳ " + LockTimer.leftText(until, System.currentTimeMillis())
+            else -> "شغّال"
+        }
         box.addView(
             header(
-                if (locked) "القفل شغّال" else "القفل مطفي",
-                if (locked) "القفل شغّال. الخروج بكبس الصوت فوق وتحت." else "جهّز الروابط أو برنامج واحد، وبعدين شغّل القفل."
+                if (locked) "🔒 القفل شغّال" else "🔓 القفل مطفي",
+                if (locked) "الطفل جوّا القفل دلوقتي. الخروج بكبس الصوت فوق وتحت 5 ثواني."
+                else "جهّز الروابط أو البرامج، وبعدين شغّل القفل.",
+                badge
             ),
             sectionGap()
         )
 
-        val apps = section()
-        apps.addView(text("1) برنامج واحد", 16f, true))
-        val chosenApp = Prefs.lockedApp(this)
-        apps.addView(muted(
-            if (chosenApp == null) "ما في برنامج مختار. إذا قفلت على برنامج، الطفل بيضل فيه وما بيرجع يغيّره."
-            else "البرنامج المختار جاهز. القفل على البرنامج ما بيفتح قائمة البرامج."
-        ))
-        apps.addView(button(if (chosenApp == null) "اختيار برنامج واحد" else "تغيير البرنامج") {
-            startActivity(Intent(this, AppsActivity::class.java))
-        }.quiet(), wide())
-        box.addView(apps, sectionGap())
-
+        // --- YouTube links ---
         val video = section()
-        video.addView(text("روابط يوتيوب", 16f, true))
+        video.addView(cardTitle("🎬  روابط يوتيوب"))
         val savedVideos = Prefs.lockedVideos(this)
         video.addView(muted(
             if (savedVideos.isEmpty()) "ما في روابط. إذا قفلت على الروابط، الطفل بيشوف هدول الروابط بس، بلا برامج."
-            else "الروابط المحفوظة: ${savedVideos.size}. جنب كل رابط اسمه وزر حذف الرابط."
+            else "الروابط المحفوظة: ${savedVideos.size}. الطفل بيشوفها بالشكل ده ويختار منها."
         ))
         val name = field("اسم الرابط")
         name.setSingleLine()
@@ -189,20 +190,41 @@ class MainActivity : AppCompatActivity() {
                 render()
             }
         }.primary(), wide())
-        savedVideos.forEach { item ->
-            val row = section()
-            row.addView(text(item.name, 16f, true))
-            row.addView(muted(item.id))
-            row.addView(button("حذف الرابط") {
-                Prefs.removeLockedVideo(this, item.id)
-                render()
-            }.danger(), wide())
-            video.addView(row, wide())
-        }
+        savedVideos.forEach { item -> video.addView(videoRow(item)) }
         box.addView(video, sectionGap())
 
+        // --- one app ---
+        val apps = section()
+        apps.addView(cardTitle("📱  برنامج واحد"))
+        val chosenApp = Prefs.lockedApp(this)
+        apps.addView(muted(
+            if (chosenApp == null) "ما في برنامج مختار. إذا قفلت على برنامج، الطفل بيضل فيه وما بيرجع يغيّره."
+            else "البرنامج المختار: ${AppIcons.labelOf(this, chosenApp) ?: chosenApp}. الطفل بيضل جوّاه وما بيشوف غيره."
+        ))
+        apps.addView(button(if (chosenApp == null) "اختيار برنامج واحد" else "تغيير البرنامج") {
+            startActivity(Intent(this, AppsActivity::class.java))
+        }.quiet(), wide())
+        box.addView(apps, sectionGap())
+
+        // --- allowed apps list ---
+        val allowedCard = section()
+        allowedCard.addView(cardTitle("✅  برامج مسموحة"))
+        val allowedSet = Prefs.allowed(this)
+        if (allowedSet.isEmpty()) {
+            allowedCard.addView(muted("ما في برامج مختارة. لو شغّلت القفل على \"برامج مسموحة\"، الطفل بيستخدم البرامج اللي تختارها بس."))
+        } else {
+            val names = allowedSet.map { AppIcons.labelOf(this, it) ?: it }.sorted()
+            val short = names.take(5).joinToString("، ") + if (names.size > 5) "…" else ""
+            allowedCard.addView(muted("المختار: ${allowedSet.size} — $short"))
+        }
+        allowedCard.addView(button(if (allowedSet.isEmpty()) "اختيار البرامج المسموحة" else "تعديل البرامج المسموحة") {
+            startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.EXTRA_ALLOWED, true))
+        }.quiet(), wide())
+        box.addView(allowedCard, sectionGap())
+
+        // --- password and biometric ---
         val secret = section()
-        secret.addView(text("2) كلمة السر والبصمة", 16f, true))
+        secret.addView(cardTitle("🔑  كلمة السر والبصمة"))
         secret.addView(button("تغيير كلمة السر") { askNewPassword(first = false) }.quiet(), wide())
         val bioState = BiometricManager.from(this).canAuthenticate(BIOMETRIC_WEAK)
         val bio = CheckBox(this).apply {
@@ -226,8 +248,9 @@ class MainActivity : AppCompatActivity() {
         secret.addView(muted("انتبه: أي بصمة مسجلة على الهاتف بتفتح القفل. لا تسجّل بصمة الطفل على الجهاز."))
         box.addView(secret, sectionGap())
 
+        // --- phone permissions ---
         val perms = section()
-        perms.addView(text("3) أذونات الهاتف", 16f, true))
+        perms.addView(cardTitle("🛡️  أذونات الهاتف"))
         permRow(perms, "خدمة KidsLock بإمكانية الوصول (ضروري)", Kiosk.accessibilityEnabled(this)) {
             open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -255,7 +278,7 @@ class MainActivity : AppCompatActivity() {
 
         if (Kiosk.isXiaomi()) {
             val mi = section()
-            mi.addView(text("4) شاومي / ريدمي / بوكو", 16f, true))
+            mi.addView(cardTitle("🔧  شاومي / ريدمي / بوكو"))
             mi.addView(muted("هاد ما بقدر أتأكد منه من جوّا التطبيق، لازم تفعّلهم بإيدك:"))
             mi.addView(button("التشغيل التلقائي: فعّل KidsLock") {
                 open(Intent().setComponent(ComponentName("com.miui.securitycenter",
@@ -274,11 +297,13 @@ class MainActivity : AppCompatActivity() {
             box.addView(mi, sectionGap())
         }
 
+        // --- start / stop ---
         val exit = section()
+        exit.addView(cardTitle("🚀  التشغيل"))
         exit.addView(text("طريقة الخروج: اكبس زر الصوت فوق وزر الصوت تحت مع بعض، وضل كابس 5 ثواني. بتطلع شاشة كلمة السر أو البصمة.", 15f, true))
         exit.addView(muted("القفل ما بيحتاج يصير شاشة رئيسية. بعد التشغيل، الطفل ما بيقدر يطلع إلا بكبس زر الصوت فوق وتحت 5 ثواني، وبعدين كلمة السر. إذا ما انكتبت كلمة السر، القفل بيضل شغّال."))
         if (locked) {
-            exit.addView(button("إيقاف القفل") {
+            exit.addView(button("⏹ إيقاف القفل") {
                 Kiosk.stopLock(this)
                 render()
             }.danger(), wide())
@@ -296,13 +321,40 @@ class MainActivity : AppCompatActivity() {
         box.addView(exit, sectionGap())
     }
 
+    private fun videoRow(item: LockedVideo): LinearLayout {
+        val row = hbox().apply { setPadding(0, dp(10), 0, 0) }
+        val thumb = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(kl(R.color.kl_surface_alt))
+            }
+            clipToOutline = true
+        }
+        Thumbs.into(thumb, item.id)
+        row.addView(thumb, LinearLayout.LayoutParams(dp(88), dp(50)))
+        val col = vbox().apply {
+            setPadding(dp(12), 0, dp(8), 0)
+            addView(text(item.name, 15f, true))
+            addView(muted(item.id, 12f))
+        }
+        row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(button("حذف الرابط") {
+            Prefs.removeLockedVideo(this, item.id)
+            render()
+        }.danger().small())
+        return row
+    }
+
     private fun permRow(parent: LinearLayout, title: String, ok: Boolean, action: () -> Unit) {
         val row = hbox().apply { setPadding(0, dp(6), 0, dp(6)) }
         val label = text(title, 15f)
         label.setTextColor(kl(if (ok) R.color.kl_ok else R.color.kl_text))
         row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(muted(if (ok) "جاهز" else "ناقص"))
-        if (!ok) row.addView(button("فتح", action).quiet())
+        val state = muted(if (ok) "جاهز ✓" else "ناقص")
+        state.setTextColor(kl(if (ok) R.color.kl_ok else R.color.kl_warn))
+        row.addView(state)
+        if (!ok) row.addView(button("فتح", action).quiet().small())
         parent.addView(row)
     }
 
@@ -353,27 +405,51 @@ class MainActivity : AppCompatActivity() {
         }
         val videos = Prefs.lockedVideos(this)
         val app = Prefs.lockedApp(this)
-        if (videos.isEmpty() && app == null) {
+        val allowed = Prefs.allowed(this)
+        if (videos.isEmpty() && app == null && allowed.isEmpty()) {
             AlertDialog.Builder(this)
                 .setTitle("ناقص شي ضروري")
-                .setMessage("ضيف روابط، أو اختار برنامج واحد.")
+                .setMessage("ضيف روابط، أو اختار برنامج واحد، أو برامج مسموحة.")
                 .setPositiveButton("تمام", null)
                 .show()
             return
         }
-        val hint = "طريقة الخروج: اكبس زر الصوت فوق وزر الصوت تحت مع بعض، وضل كابس 5 ثواني. بعدها بتطلع كلمة السر. إذا ما انكتبت كلمة السر، القفل بيضل شغّال."
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("قبل تشغيل القفل")
-            .setMessage(hint)
+        val modes = ArrayList<Pair<String, String>>()
+        if (videos.isNotEmpty()) modes.add("🎬 الروابط المحفوظة (${videos.size})" to Prefs.MODE_LINKS)
+        if (app != null) modes.add("📱 البرنامج المختار: ${AppIcons.labelOf(this, app) ?: app}" to Prefs.MODE_APP)
+        if (allowed.isNotEmpty()) modes.add("✅ البرامج المسموحة (${allowed.size})" to Prefs.MODE_ALLOWED)
+        if (modes.size == 1) {
+            askDuration(modes[0].second)
+            return
+        }
+        val items = modes.map { it.first as CharSequence }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("القفل على إيه؟")
+            .setItems(items) { _, which -> askDuration(modes[which].second) }
             .setNegativeButton("إلغاء", null)
-        if (videos.isNotEmpty()) dialog.setPositiveButton("قفل على الروابط") { _, _ -> doStart(Prefs.MODE_LINKS) }
-        if (app != null) dialog.setNeutralButton("قفل على البرنامج") { _, _ -> doStart(Prefs.MODE_APP) }
-        dialog.show()
+            .show()
     }
 
-    private fun doStart(mode: String) {
+    private fun askDuration(mode: String) {
+        val labels = arrayOf<CharSequence>(
+            "بدون مؤقت — لحد ما توقفه بإيدك",
+            "لمدة 30 دقيقة",
+            "لمدة ساعة",
+            "لمدة ساعتين",
+            "لمدة 4 ساعات",
+        )
+        val minutes = intArrayOf(0, 30, 60, 120, 240)
+        AlertDialog.Builder(this)
+            .setTitle("القفل يشتغل لمدة قد إيه؟")
+            .setItems(labels) { _, which -> doStart(mode, minutes[which]) }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun doStart(mode: String, minutes: Int) {
         Kiosk.setHomeEnabled(this, false)
         Prefs.setLockMode(this, mode)
+        Prefs.setLockUntil(this, LockTimer.until(System.currentTimeMillis(), minutes))
         Prefs.setLocked(this, true)
         Kiosk.startWatcher(this)
         Kiosk.bringBack(this)

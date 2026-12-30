@@ -33,6 +33,12 @@ class WatchService : Service() {
                 stopSelf()
                 return
             }
+            if (Kiosk.checkExpiry(this@WatchService)) {
+                // The timer ran out: hand the phone back to its normal home screen.
+                Kiosk.openNormalHome(this@WatchService)
+                stopSelf()
+                return
+            }
             check()
             handler.postDelayed(this, 700)
         }
@@ -49,7 +55,9 @@ class WatchService : Service() {
         val n = Notification.Builder(this, "lock")
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("KidsLock شغّال")
+            .setContentText("القفل شغّال. للخروج: الصوت فوق وتحت 5 ثواني.")
             .setOngoing(true)
+            .setShowWhen(false)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)

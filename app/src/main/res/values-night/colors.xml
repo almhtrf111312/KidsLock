@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="kl_bg">#0B1C2E</color>
-    <color name="kl_surface">#12304A</color>
-    <color name="kl_primary">#42A5F5</color>
-    <color name="kl_header">#0D47A1</color>
-    <color name="kl_on_primary">#062033</color>
-    <color name="kl_text">#E8F1FB</color>
-    <color name="kl_muted">#B3D4F0</color>
-    <color name="kl_outline">#1E5A8A</color>
-    <color name="kl_danger">#F2B8B5</color>
-    <color name="kl_ok">#7DDAA0</color>
+    <color name="kl_bg">#0A1220</color>
+    <color name="kl_surface">#121C2E</color>
+    <color name="kl_surface_alt">#18243A</color>
+    <color name="kl_primary">#60A5FA</color>
+    <color name="kl_header">#1D4ED8</color>
+    <color name="kl_header_end">#3B82F6</color>
+    <color name="kl_on_primary">#06223F</color>
+    <color name="kl_text">#E7EEF9</color>
+    <color name="kl_muted">#9FB3CC</color>
+    <color name="kl_outline">#26374F</color>
+    <color name="kl_danger">#F87171</color>
+    <color name="kl_ok">#4ADE80</color>
+    <color name="kl_warn">#FBBF24</color>
 </resources>

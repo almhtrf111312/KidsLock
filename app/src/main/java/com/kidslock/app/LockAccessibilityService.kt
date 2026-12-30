@@ -49,6 +49,10 @@ class LockAccessibilityService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return
         if (!Prefs.isLocked(this)) return
+        if (Kiosk.checkExpiry(this)) {
+            Kiosk.openNormalHome(this)
+            return
+        }
         val pkg = event.packageName?.toString() ?: foregroundPackage() ?: return
         val cls = event.className?.toString() ?: ""
 
